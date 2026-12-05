@@ -31,7 +31,7 @@ updated.
 
 ## The update
 
-1. The newest GitHub release of `Arzaroth/wyrmyon` (`WYRMYON_REPO` names a
+1. The newest GitHub release of `MarcDownHQ/wyrmyon` (`WYRMYON_REPO` names a
    fork) carrying this platform's archive: the asset whose name holds the
    target triple the release workflow builds (`x86_64-unknown-linux-musl`,
    `aarch64-apple-darwin`, `x86_64-pc-windows-msvc`...). No newer release:

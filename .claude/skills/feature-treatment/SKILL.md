@@ -77,7 +77,7 @@ plausible-but-wrong items too. Fix every confirmed correctness, security and
 interop issue, and the worthwhile quality ones, as new commits on top
 (`[<branch>] fix(<area>): ...`), never by rewriting the reviewed layers. For
 anything real but out of scope, add it to `TODO.md` or open a GitHub issue
-(`gh issue create -R Arzaroth/wyrmyon`) rather than dropping it.
+(`gh issue create -R MarcDownHQ/wyrmyon`) rather than dropping it.
 
 ## 4. Update the brain
 
@@ -126,14 +126,12 @@ between two `wyrm` processes by hand.
 
 ## 6. Push and let CI run
 
-`origin` is Forgejo; GitHub is a push mirror of it, and CI runs on GitHub.
-Push the branch to Forgejo, then open the PR on GitHub once the mirror has it
-(sync on commit, usually seconds):
+`origin` is GitHub, where CI runs. Push the branch and open the PR:
 
 ```bash
 git push --force-with-lease origin <branch>   # the rebase rewrote it
-gh pr create -R Arzaroth/wyrmyon --head <branch> ... || gh pr edit ...
-gh pr checks --watch -R Arzaroth/wyrmyon
+gh pr create -R MarcDownHQ/wyrmyon --head <branch> ... || gh pr edit ...
+gh pr checks --watch -R MarcDownHQ/wyrmyon
 ```
 
 CI runs fmt, clippy and tests on Linux (x86_64, aarch64), macOS (aarch64) and

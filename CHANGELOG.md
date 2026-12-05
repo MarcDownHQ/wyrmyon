@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The project moved to `github.com/MarcDownHQ/wyrmyon`: the install scripts,
+  `wyrm update` and the packages now point there. Old `Arzaroth/wyrmyon` links
+  and update checks from earlier versions still redirect.
+
 ### Fixed
 
 - The Android app's Open on a received APK now starts the installer (or asks
@@ -88,7 +94,7 @@
   the .rpm without the release key. They now import the key as a user must,
   and the README says to `rpm --import` it before `dnf install`. This is the
   first published release of the
-  [0.5.0 changes](https://github.com/Arzaroth/wyrmyon/blob/master/CHANGELOG.md#050---2026-11-02):
+  [0.5.0 changes](https://github.com/MarcDownHQ/wyrmyon/blob/master/CHANGELOG.md#050---2026-11-02):
   `wyrm send -R`, `wyrm receive --overwrite`, several paths landing side by
   side on another wyrm, hashing while the code waits, and the receiver's
   spinner.

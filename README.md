@@ -72,7 +72,7 @@ that link back.
 
 ## Install
 
-From the [latest release](https://github.com/Arzaroth/wyrmyon/releases/latest),
+From the [latest release](https://github.com/MarcDownHQ/wyrmyon/releases/latest),
 on x86_64 and arm64:
 
 | System | Install |
@@ -85,8 +85,8 @@ on x86_64 and arm64:
 | Android 10 and newer | `wyrmyon-X.Y.Z-android-arm64-v8a.apk` (`armeabi-v7a` on older 32-bit phones), opened on the phone |
 
 ```
-curl -fsSL https://raw.githubusercontent.com/Arzaroth/wyrmyon/master/scripts/install.sh | sh
-powershell -c "irm https://raw.githubusercontent.com/Arzaroth/wyrmyon/master/scripts/install.ps1 | iex"
+curl -fsSL https://raw.githubusercontent.com/MarcDownHQ/wyrmyon/master/scripts/install.sh | sh
+powershell -c "irm https://raw.githubusercontent.com/MarcDownHQ/wyrmyon/master/scripts/install.ps1 | iex"
 ```
 
 The RPMs, the Arch packages (a `.sig` beside each) and `SHA256SUMS` (in
@@ -95,13 +95,13 @@ The RPMs, the Arch packages (a `.sig` beside each) and `SHA256SUMS` (in
 `D399CF355EE4767B49F8C76E76B59B8342D88151`. For an RPM, trust it once:
 
 ```
-sudo rpm --import https://raw.githubusercontent.com/Arzaroth/wyrmyon/master/packaging/wyrmyon.asc
+sudo rpm --import https://raw.githubusercontent.com/MarcDownHQ/wyrmyon/master/packaging/wyrmyon.asc
 ```
 
 For Arch, the same:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/Arzaroth/wyrmyon/master/packaging/wyrmyon.asc | sudo pacman-key --add -
+curl -fsSL https://raw.githubusercontent.com/MarcDownHQ/wyrmyon/master/packaging/wyrmyon.asc | sudo pacman-key --add -
 sudo pacman-key --lsign-key D399CF355EE4767B49F8C76E76B59B8342D88151
 ```
 

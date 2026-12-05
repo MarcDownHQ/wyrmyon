@@ -20,7 +20,7 @@ requests that touch packaging already ran all of it but the publishing.
 
 ## 1. Pre-flight
 
-- On `master`, working tree clean, level with `origin/master` (Forgejo).
+- On `master`, working tree clean, level with `origin/master` (GitHub).
   Stash unrelated dirty files and restore them afterwards.
 - Anything still on a feature branch is not in this release: finish it first
   (the **feature-treatment** skill) or leave it out on purpose.
@@ -60,15 +60,15 @@ something under `[Unreleased]` and no `v<x.y.z>` tag yet. It moves
 `wyrmyon x.y.z`, then commits `[master] chore(release): x.y.z`, creates the
 annotated tag `vx.y.z` and pushes both to `origin`; a failed gate undoes the
 bump. The GitHub mirror syncs on commit; confirm the tag reached GitHub
-(`gh api repos/Arzaroth/wyrmyon/git/refs/tags/vx.y.z`) before watching for the
+(`gh api repos/MarcDownHQ/wyrmyon/git/refs/tags/vx.y.z`) before watching for the
 workflow.
 
 ## 4. Watch the Release workflow
 
 ```bash
-run=$(gh run list -R Arzaroth/wyrmyon --workflow Release --event push --branch v<x.y.z> --limit 1 --json databaseId --jq '.[0].databaseId')
-gh run watch "$run" -R Arzaroth/wyrmyon --exit-status
-gh release view v<x.y.z> -R Arzaroth/wyrmyon --json assets --jq '.assets[].name'
+run=$(gh run list -R MarcDownHQ/wyrmyon --workflow Release --event push --branch v<x.y.z> --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch "$run" -R MarcDownHQ/wyrmyon --exit-status
+gh release view v<x.y.z> -R MarcDownHQ/wyrmyon --json assets --jq '.assets[].name'
 ```
 
 Read a failing job with `gh run view "$run" --log-failed`. A re-run executes
@@ -89,13 +89,13 @@ git switch --detach v<x.y.z>
 mise run apk-release     # signed, one per ABI; refuses without the keystore
 mise run apk-publish     # refuses debug-signed or wrongly versioned APKs
 git switch master
-gh release view v<x.y.z> -R Arzaroth/wyrmyon --json assets --jq '.assets[].name' | grep android
+gh release view v<x.y.z> -R MarcDownHQ/wyrmyon --json assets --jq '.assets[].name' | grep android
 ```
 
 ## 5. Verify it installs
 
 ```bash
-h=$(mktemp -d); curl -fsSL https://raw.githubusercontent.com/Arzaroth/wyrmyon/master/scripts/install.sh \
+h=$(mktemp -d); curl -fsSL https://raw.githubusercontent.com/MarcDownHQ/wyrmyon/master/scripts/install.sh \
   | HOME=$h sh -s -- --version v<x.y.z> && "$h/.local/bin/wyrm" --version; rm -rf "${h:?}"
 ```
 

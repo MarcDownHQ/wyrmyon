@@ -26,9 +26,9 @@ with `SHA256SUMS.android` to the GitHub release the workflow made.
 number `major * 10000 + minor * 100 + patch`, so each ABI's version code
 (`abi * 1000 + build`) grows from one release to the next.
 
-The repository lives on Forgejo (`git.arzaroth.com/Arzaroth/wyrmyon`) and is
-push-mirrored to GitHub (`github.com/Arzaroth/wyrmyon`). CI and releases run on
-GitHub Actions; Forgejo Actions is off for this repository.
+The repository lives on GitHub (`github.com/MarcDownHQ/wyrmyon`), where CI and
+releases run on GitHub-hosted runners. Forgejo (`git.arzaroth.com/Arzaroth/wyrmyon`)
+keeps a read-only pull mirror with Actions off.
 
 ## Platforms
 
