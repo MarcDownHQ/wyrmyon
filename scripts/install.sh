@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: curl -fsSL https://raw.githubusercontent.com/Arzaroth/wyrmyon/master/scripts/install.sh | sh
+# Usage: curl -fsSL https://raw.githubusercontent.com/MarcDownHQ/wyrmyon/master/scripts/install.sh | sh
 #        ... | sh -s -- [--version vX.Y.Z] [--dir DIR]
 #
 # Installs wyrmyon and wyrm from a GitHub release into ~/.local/bin (or DIR),
@@ -8,7 +8,7 @@
 
 set -eu
 
-repo="${WYRMYON_REPO:-Arzaroth/wyrmyon}"
+repo="${WYRMYON_REPO:-MarcDownHQ/wyrmyon}"
 base="${WYRMYON_DOWNLOAD_BASE:-}"
 bindir="$HOME/.local/bin"
 data="${XDG_DATA_HOME:-$HOME/.local/share}"

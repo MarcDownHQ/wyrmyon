@@ -28,7 +28,7 @@
 
     <Icon Id="wyrmyon.ico" SourceFile="assets/wyrmyon.ico" />
     <Property Id="ARPPRODUCTICON" Value="wyrmyon.ico" />
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Arzaroth/wyrmyon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/MarcDownHQ/wyrmyon" />
     <Property Id="ARPNOREPAIR" Value="1" />
     <Property Id="ARPNOMODIFY" Value="1" />
 

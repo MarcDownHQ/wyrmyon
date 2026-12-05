@@ -1,4 +1,4 @@
-# Usage: powershell -c "irm https://raw.githubusercontent.com/Arzaroth/wyrmyon/master/scripts/install.ps1 | iex"
+# Usage: powershell -c "irm https://raw.githubusercontent.com/MarcDownHQ/wyrmyon/master/scripts/install.ps1 | iex"
 #
 # Installs wyrmyon.exe and wyrm.exe from a GitHub release into
 # %LOCALAPPDATA%\Programs\wyrmyon, the MSI's directory, and adds it to the
@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$repo = if ($env:WYRMYON_REPO) { $env:WYRMYON_REPO } else { 'Arzaroth/wyrmyon' }
+$repo = if ($env:WYRMYON_REPO) { $env:WYRMYON_REPO } else { 'MarcDownHQ/wyrmyon' }
 $base = $env:WYRMYON_DOWNLOAD_BASE
 $installDir = Join-Path $env:LOCALAPPDATA 'Programs\wyrmyon'
 

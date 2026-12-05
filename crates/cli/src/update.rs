@@ -46,7 +46,7 @@ const TARGETS: &[Target] = &[
 
 const WYRMYON: Project = Project {
     binaries: BINARIES,
-    repo: "Arzaroth/wyrmyon",
+    repo: "MarcDownHQ/wyrmyon",
     repo_env: "WYRMYON_REPO",
     version: env!("CARGO_PKG_VERSION"),
     frontends: &[],
@@ -127,7 +127,7 @@ mod tests {
         assert!(err.contains("(dpkg)"), "{err}");
         let err = refuse_if_owned(Some(Owner::Msi)).unwrap_err().to_string();
         assert!(
-            err.contains("github.com/Arzaroth/wyrmyon/releases/latest"),
+            err.contains("github.com/MarcDownHQ/wyrmyon/releases/latest"),
             "{err}"
         );
         assert!(refuse_if_owned(None).is_ok());

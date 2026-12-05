@@ -21,8 +21,8 @@ classifiers = [
 ]
 
 [project.urls]
-Repository = "https://github.com/Arzaroth/wyrmyon"
-Changelog = "https://github.com/Arzaroth/wyrmyon/blob/master/CHANGELOG.md"
+Repository = "https://github.com/MarcDownHQ/wyrmyon"
+Changelog = "https://github.com/MarcDownHQ/wyrmyon/blob/master/CHANGELOG.md"
 
 [tool.maturin]
 manifest-path = "crates/cli/Cargo.toml"
