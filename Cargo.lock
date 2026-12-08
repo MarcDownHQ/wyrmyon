@@ -5507,6 +5507,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "wyrmyon-link"
+version = "0.9.0"
+dependencies = [
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "wyrmyon-testkit",
+ "wyrmyon-transport-iroh",
+ "wyrmyon-wormhole",
+]
+
+[[package]]
 name = "wyrmyon-mobile"
 version = "0.9.0"
 dependencies = [
