@@ -1,4 +1,5 @@
 mod blobs;
+mod channel;
 mod collection;
 mod forward;
 mod netcheck;
@@ -17,6 +18,7 @@ use tokio::sync::watch;
 use wyrmyon_wormhole::Key;
 
 pub use blobs::{Fetched, Offered, Reader};
+pub use channel::{Channel, MAX_MESSAGE};
 pub use collection::{
     Collection, MAX_FILES, MAX_MANIFEST, Manifest, ManifestFile, Opening, Placement, Source,
     Streamed, Under, Writer,
