@@ -23,3 +23,9 @@ struct_excessive_bools = "allow"
 [profile.release]
 lto = "thin"
 strip = true
+
+[profile.dev.package.rqrr]
+opt-level = 3
+
+[profile.dev.package.qrcode]
+opt-level = 3
