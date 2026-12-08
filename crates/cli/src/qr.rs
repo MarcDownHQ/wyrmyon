@@ -530,6 +530,11 @@ mod tests {
         while len <= 1250 {
             let code = "z".repeat(len);
             let qr = encode(&uri(&code, Role::Follower));
+            let (Version::Normal(version) | Version::Micro(version)) = qr.version();
+            len += len / 40 + 1;
+            if !seen.insert(version) {
+                continue;
+            }
             let colors = qr.to_colors();
             let grid = grid(&uri(&code, Role::Follower));
             let turned = |against: bool| Grid {
@@ -546,11 +551,6 @@ mod tests {
                     })
                     .collect(),
             };
-            let (Version::Normal(version) | Version::Micro(version)) = qr.version();
-            len += len / 40 + 1;
-            if !seen.insert(version) {
-                continue;
-            }
             let clean = turned(false);
             let scale = [SCALE, 3, 5]
                 .into_iter()
