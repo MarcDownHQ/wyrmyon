@@ -43,6 +43,7 @@ wyrmyon.
 | When does `send --delete-source` delete, and what does it refuse? | [features/delete-source.md](features/delete-source.md) |
 | How does `wyrm forward` carry a TCP connection, and what can the taker reach? | [features/forward.md](features/forward.md) |
 | How is the iroh connection authenticated? | [architecture/iroh-v1.md](architecture/iroh-v1.md) |
+| How can another app (Nightglass) pair over a wormhole code? | [architecture/link.md](architecture/link.md) |
 | How is it built, packaged and installed? | [architecture/distribution.md](architecture/distribution.md) |
 | How does the Android app call the Rust crates, and how is it built? | [architecture/mobile.md](architecture/mobile.md) |
 | Why does `wyrm --update` refuse a .deb or MSI install? | [features/update.md](features/update.md) |
