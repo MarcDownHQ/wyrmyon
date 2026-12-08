@@ -50,6 +50,11 @@ a message channel on a second bidirectional stream:
 - `send` and `receive` take `&self`, so one task can send while another
   receives. `receive` is cancel-safe: it keeps partial bytes between calls, so a
   `select!` that drops it loses nothing.
+- `send` is not cancel-safe: a `send` dropped mid-write leaves part of a frame on
+  the stream and garbles every message after it. Never put it in a `select!`
+  branch that can lose; run it to completion (or from its own task).
+- If the channel stream cannot be opened, `into_channel` aborts the connection
+  and closes the endpoint before it returns the error.
 - `receive` returns `None` when the peer finished the stream between messages.
   Anything else (an abort, a lost connection, a stream ending mid-message) is an
   error.
