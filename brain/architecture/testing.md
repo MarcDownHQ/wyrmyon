@@ -8,6 +8,11 @@ cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 ```
 
+CI runs the same tests through `cargo nextest run`, which runs every test of
+every binary in parallel; the workspace has no doctests for it to miss. The
+QR scanner and encoder are built optimized in the dev profile, or the QR
+tests' scans dominate the run.
+
 ## Coverage
 
 ```bash
@@ -20,8 +25,9 @@ scripts/coverage.sh --html     # browsable report
 binaries included; `crates/testkit` is left out, being test infrastructure,
 and so are the app's generated bridge and `crates/mobile/src/api/bridge.rs`,
 which only Dart calls ([mobile.md](mobile.md)).
-CI's `coverage` job runs `--check`, so a branch that drops line coverage under
-the floor fails. The toolchain pin carries `llvm-tools-preview` for it.
+It runs the tests through `cargo-nextest` when that is installed. CI's x86_64
+Linux job runs `--check`, so a branch that drops line coverage under the floor
+fails. The toolchain pin carries `llvm-tools-preview` for it.
 
 What stays uncovered is what no test can provoke on demand: a UDP or TCP bind
 failure, an `accept` error, a write failing in the instant after a handshake,

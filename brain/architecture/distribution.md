@@ -9,14 +9,17 @@ both together, with `crates/mobile/rust-toolchain.toml`, which the app's
 build hook reads ([mobile.md](mobile.md)).
 
 `.github/workflows/ci.yml` runs on pull requests and pushes to `master`, on
-x86_64 and aarch64 Linux, aarch64 macOS and x86_64 Windows: `cargo fmt --all
---check`, clippy with `-D warnings` (pedantic, from `[workspace.lints]`), and
-`cargo test`, all `--locked`. A `coverage` job shellchecks `scripts/*.sh` and
-runs `scripts/coverage.sh --check`: line coverage under 98% fails the build
+x86_64 and aarch64 Linux, aarch64 macOS and x86_64 Windows: clippy with
+`-D warnings` (pedantic, from `[workspace.lints]`) and the tests through
+`cargo nextest run`, all `--locked`, with the dependencies cached by
+`Swatinem/rust-cache` and debug info off. On x86_64 Linux the tests run under
+`scripts/coverage.sh --check` instead: line coverage under 98% fails the build
 ([testing.md](testing.md)). Coverage is measured on Linux, so code behind
 `#[cfg(not(unix))]` is built and tested by the Windows job but never counted.
-An `android` job analyzes and tests the Flutter app and builds its APK
-([mobile.md](mobile.md)). The app's release APKs, signed with its release key,
+A `lint` job runs `cargo fmt --all --check` and shellchecks `scripts/*.sh`.
+`android-test` analyzes and tests the Flutter app and `android-apk` builds its
+arm64 APK ([mobile.md](mobile.md)); `wheel` builds the manylinux wheel in
+debug, through sccache. The app's release APKs, signed with its release key,
 come from `mise run apk-release`, which refuses to build without that key.
 The key never leaves the machine that holds it, so the APKs are built and
 attached there: `mise run apk-publish` checks each is release-signed and of

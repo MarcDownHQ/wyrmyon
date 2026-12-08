@@ -198,9 +198,11 @@ build. `mise run apk-release` builds the APKs to publish, one per ABI (about
 debug-signed. Debug builds are `io.github.arzaroth.wyrmyon.debug`, so they
 install beside a release one instead of over it.
 
-CI's `android` job installs Flutter and Java through mise, then runs
-`flutter analyze`, `flutter test` and `flutter build apk --release`, and
-checks the APK holds the arm64 library. The generated bridge is not
+CI installs Flutter and Java through mise. Its `android-test` job runs
+`flutter analyze` and `flutter test`; `android-apk` runs
+`flutter build apk --release --target-platform android-arm64` and checks the
+APK holds the arm64 library. Both compile the Rust side through sccache with
+LTO off, which only CI does. The generated bridge is not
 regenerated in CI.
 
 ## Sources
