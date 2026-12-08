@@ -177,6 +177,11 @@ them would freeze names and versions nobody asked for; `cargo install --git`
 still works for Rust users. The workspace crates depend on each other by path
 only, so the version lives in one line of the workspace `Cargo.toml`.
 
+`wyrmyon-link` is the one crate meant for another project: Nightglass takes it
+as a git dependency pinned to a revision. It stays unpublished too; its API is
+kept small (`Settings`, `Host`, `join`, `Channel`) so a pinned revision is easy
+to move.
+
 ## Our own release workflow, static musl on Linux
 
 The release workflow is ours rather than cargo-dist's: cargo-dist builds
