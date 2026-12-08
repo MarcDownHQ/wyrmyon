@@ -184,9 +184,31 @@ impl Pending {
         &self.welcome
     }
 
-    pub async fn pair(mut self) -> Result<Wormhole, Error> {
-        match self.exchange().await {
-            Ok((inbox, their_app_versions)) => Ok(Wormhole {
+    pub async fn pair(self) -> Result<Wormhole, Error> {
+        match self.pair_until(std::future::pending()).await? {
+            Some(wormhole) => Ok(wormhole),
+            None => unreachable!("a pending future never finishes"),
+        }
+    }
+
+    /// `pair`, unless `cancel` finishes first: then the nameplate and the
+    /// mailbox are given back as `abandon` does, and the result is `None`. A
+    /// side that stops waiting must not just drop the connection, or the
+    /// server keeps its claim and the next two sides find the mailbox crowded.
+    pub async fn pair_until(
+        mut self,
+        cancel: impl Future<Output = ()>,
+    ) -> Result<Option<Wormhole>, Error> {
+        let exchanged = tokio::select! {
+            exchanged = self.exchange() => Some(exchanged),
+            () = cancel => None,
+        };
+        match exchanged {
+            None => {
+                self.abandon().await;
+                Ok(None)
+            }
+            Some(Ok((inbox, their_app_versions))) => Ok(Some(Wormhole {
                 conn: self.conn,
                 side: self.side,
                 mailbox: self.mailbox,
@@ -194,8 +216,8 @@ impl Pending {
                 inbox,
                 their_app_versions,
                 next_tx: 0,
-            }),
-            Err(e) => {
+            })),
+            Some(Err(e)) => {
                 let mood = e.mood();
                 close_session(self.conn, self.nameplate, Some(self.mailbox), mood).await;
                 Err(e)

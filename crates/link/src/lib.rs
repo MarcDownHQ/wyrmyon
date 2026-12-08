@@ -70,27 +70,70 @@ impl Host {
         }
     }
 
+    /// A host on a code the app chose, such as one both apps derive from a
+    /// secret they already share. Use a reusable code (a nameplate of 7 digits
+    /// or more), which the server never hands to anyone else.
+    #[must_use]
+    pub fn with_code(settings: Settings, code: Code) -> Self {
+        Self { settings, code }
+    }
+
     #[must_use]
     pub fn code(&self) -> &Code {
         &self.code
     }
 
     pub async fn accept(&self) -> Result<Channel, Error> {
-        link(&self.settings, self.code.clone(), Role::Sender).await
+        forever(self.accept_until(std::future::pending())).await
+    }
+
+    /// `accept`, given up if `cancel` finishes before a follower comes: the
+    /// code is released on the mailbox and the result is `None`.
+    pub async fn accept_until(
+        &self,
+        cancel: impl Future<Output = ()>,
+    ) -> Result<Option<Channel>, Error> {
+        link(&self.settings, self.code.clone(), Role::Sender, cancel).await
     }
 }
 
 pub async fn join(settings: &Settings, code: Code) -> Result<Channel, Error> {
-    link(settings, code, Role::Receiver).await
+    forever(join_until(settings, code, std::future::pending())).await
 }
 
-async fn link(settings: &Settings, code: Code, role: Role) -> Result<Channel, Error> {
+/// `join`, given up if `cancel` finishes before the host comes: the code is
+/// released on the mailbox and the result is `None`.
+pub async fn join_until(
+    settings: &Settings,
+    code: Code,
+    cancel: impl Future<Output = ()>,
+) -> Result<Option<Channel>, Error> {
+    link(settings, code, Role::Receiver, cancel).await
+}
+
+async fn forever(
+    linking: impl Future<Output = Result<Option<Channel>, Error>>,
+) -> Result<Channel, Error> {
+    match linking.await? {
+        Some(channel) => Ok(channel),
+        None => unreachable!("a pending future never finishes"),
+    }
+}
+
+async fn link(
+    settings: &Settings,
+    code: Code,
+    role: Role,
+    cancel: impl Future<Output = ()>,
+) -> Result<Option<Channel>, Error> {
     let pending = Box::pin(wyrmyon_wormhole::join(&settings.config(), code)).await?;
-    let mut wormhole = Box::pin(pending.pair()).await?;
+    let Some(mut wormhole) = Box::pin(pending.pair_until(cancel)).await? else {
+        return Ok(None);
+    };
     let linked = Box::pin(connect(&mut wormhole, settings, role)).await;
     let mood = linked.as_ref().map_or_else(Error::mood, |_| Mood::Happy);
     wormhole.close(mood).await;
-    linked
+    linked.map(Some)
 }
 
 async fn connect(
