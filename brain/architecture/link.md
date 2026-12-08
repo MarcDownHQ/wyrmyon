@@ -15,7 +15,18 @@ where one host gives a code and several followers join it.
   [several receivers](../features/several-receivers.md). `Host::accept` waits for
   one follower and returns its `Channel`. Call it again for the next follower,
   with the same code.
+- **`Host::with_code(settings, code)`**: a host on a code the app chose instead,
+  for apps that derive a code from a secret both sides already hold (Nightglass
+  does this for devices paired once). It should be reusable too: a nameplate of
+  7 digits or more.
 - **`join(settings, code)`**: the follower's side, which returns a `Channel`.
+- **`Host::accept_until(cancel)`** and **`join_until(settings, code, cancel)`**:
+  the same, given up when `cancel` finishes before the other side comes. They
+  return `Ok(None)` after releasing the nameplate and closing the mailbox
+  (`Pending::pair_or` in wormhole-core, mood `lonely`; `pair` is `pair_or`
+  with a cancel that never finishes). Dropping a plain `accept` or `join`
+  instead leaves the claim on the server, and the next two sides on that code
+  find the mailbox `crowded`.
 
 ## On the mailbox
 
@@ -67,6 +78,7 @@ a message channel on a second bidirectional stream:
 ## Sources
 
 - [crates/link/src/lib.rs](../../crates/link/src/lib.rs)
+- [crates/wormhole-core/src/wormhole.rs](../../crates/wormhole-core/src/wormhole.rs)
 - [crates/link/tests/link.rs](../../crates/link/tests/link.rs)
 - [crates/transport-iroh/src/channel.rs](../../crates/transport-iroh/src/channel.rs)
 - [crates/transport-iroh/tests/channel.rs](../../crates/transport-iroh/tests/channel.rs)

@@ -1,3 +1,5 @@
+use std::convert::Infallible;
+
 use serde_json::{Value, json};
 use wyrmyon_transport_iroh::{IrohInfo, IrohTransport, Role, TRANSPORT};
 use wyrmyon_wormhole::{Config, Mood, Wormhole};
@@ -70,27 +72,81 @@ impl Host {
         }
     }
 
+    /// A host on a code the app chose, such as one both apps derive from a
+    /// secret they already share. Use a reusable code (a nameplate of 7 digits
+    /// or more), which the server never hands to anyone else.
+    #[must_use]
+    pub fn with_code(settings: Settings, code: Code) -> Self {
+        Self { settings, code }
+    }
+
     #[must_use]
     pub fn code(&self) -> &Code {
         &self.code
     }
 
     pub async fn accept(&self) -> Result<Channel, Error> {
-        link(&self.settings, self.code.clone(), Role::Sender).await
+        let Ok(channel) = link(
+            &self.settings,
+            self.code.clone(),
+            Role::Sender,
+            std::future::pending::<Infallible>(),
+        )
+        .await?;
+        Ok(channel)
+    }
+
+    /// `accept`, given up if `cancel` finishes before a follower comes: the
+    /// code is released on the mailbox and the result is `None`.
+    pub async fn accept_until(
+        &self,
+        cancel: impl Future<Output = ()>,
+    ) -> Result<Option<Channel>, Error> {
+        Ok(
+            link(&self.settings, self.code.clone(), Role::Sender, cancel)
+                .await?
+                .ok(),
+        )
     }
 }
 
 pub async fn join(settings: &Settings, code: Code) -> Result<Channel, Error> {
-    link(settings, code, Role::Receiver).await
+    let Ok(channel) = link(
+        settings,
+        code,
+        Role::Receiver,
+        std::future::pending::<Infallible>(),
+    )
+    .await?;
+    Ok(channel)
 }
 
-async fn link(settings: &Settings, code: Code, role: Role) -> Result<Channel, Error> {
+/// `join`, given up if `cancel` finishes before the host comes: the code is
+/// released on the mailbox and the result is `None`.
+pub async fn join_until(
+    settings: &Settings,
+    code: Code,
+    cancel: impl Future<Output = ()>,
+) -> Result<Option<Channel>, Error> {
+    Ok(link(settings, code, Role::Receiver, cancel).await?.ok())
+}
+
+/// Links, or gives up with what `cancel` finished with.
+async fn link<T>(
+    settings: &Settings,
+    code: Code,
+    role: Role,
+    cancel: impl Future<Output = T>,
+) -> Result<Result<Channel, T>, Error> {
     let pending = Box::pin(wyrmyon_wormhole::join(&settings.config(), code)).await?;
-    let mut wormhole = Box::pin(pending.pair()).await?;
+    let mut wormhole = match Box::pin(pending.pair_or(cancel)).await? {
+        Ok(wormhole) => wormhole,
+        Err(cancelled) => return Ok(Err(cancelled)),
+    };
     let linked = Box::pin(connect(&mut wormhole, settings, role)).await;
     let mood = linked.as_ref().map_or_else(Error::mood, |_| Mood::Happy);
     wormhole.close(mood).await;
-    linked
+    linked.map(Ok)
 }
 
 async fn connect(

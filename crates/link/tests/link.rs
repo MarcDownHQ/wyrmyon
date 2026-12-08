@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use serde_json::json;
-use wyrmyon_link::{Code, Error, Host, Relays, Settings, join};
+use wyrmyon_link::{Code, Error, Host, Relays, Settings, join, join_until};
 use wyrmyon_testkit::MailboxServer;
 use wyrmyon_wormhole::Config;
 
@@ -47,6 +47,45 @@ async fn one_code_links_a_host_to_followers_one_after_another() {
     }
     assert_eq!(server.claimed_nameplates(), Vec::<String>::new());
     assert!(server.moods().iter().all(|mood| mood == "happy"));
+}
+
+#[tokio::test]
+async fn a_host_can_listen_on_a_code_the_app_chose() {
+    let server = MailboxServer::start().await;
+    let code: Code = "4815162-3f9a0c7e21d4b8a5".parse().unwrap();
+    let host = Host::with_code(settings(&server, "watch-v1"), code.clone());
+    assert_eq!(host.code(), &code);
+    let joining = settings(&server, "watch-v1");
+    let (hosted, followed) =
+        within(async { tokio::join!(host.accept(), join(&joining, code)) }).await;
+    let (hosted, followed) = (hosted.unwrap(), followed.unwrap());
+    within(async {
+        hosted.send(b"hello").await.unwrap();
+        assert_eq!(followed.receive().await.unwrap().unwrap(), b"hello");
+    })
+    .await;
+    hosted.close().await;
+    followed.close().await;
+}
+
+#[tokio::test]
+async fn a_side_that_stops_waiting_gives_the_code_back() {
+    let server = MailboxServer::start().await;
+    let code: Code = "4815162-3f9a0c7e21d4b8a5".parse().unwrap();
+    let wait = || tokio::time::sleep(Duration::from_millis(200));
+    // A follower comes while no host listens, and gives up.
+    let joining = settings(&server, "watch-v1");
+    let gone = within(join_until(&joining, code.clone(), wait())).await;
+    assert!(gone.unwrap().is_none());
+    // A host listens while no follower comes, and gives up.
+    let host = Host::with_code(settings(&server, "watch-v1"), code.clone());
+    assert!(within(host.accept_until(wait())).await.unwrap().is_none());
+    assert_eq!(server.claimed_nameplates(), Vec::<String>::new());
+    // Neither left a claim behind: the next two sides meet on the same code.
+    let (hosted, followed) =
+        within(async { tokio::join!(host.accept(), join(&joining, code)) }).await;
+    hosted.unwrap().close().await;
+    followed.unwrap().close().await;
 }
 
 #[tokio::test]
