@@ -18,16 +18,29 @@ pub struct Channel {
 impl IrohPipe {
     pub async fn into_channel(self) -> Result<Channel, Error> {
         let stream = |e: &dyn std::fmt::Display| Error::Stream(e.to_string());
-        let (send, recv) = match self.role {
-            Role::Sender => {
-                let (mut send, recv) = self.connection.open_bi().await.map_err(|e| stream(&e))?;
-                send.write_all(&[OPENING]).await.map_err(|e| stream(&e))?;
-                (send, recv)
-            }
-            Role::Receiver => {
-                let (send, mut recv) = self.connection.accept_bi().await.map_err(|e| stream(&e))?;
-                recv.read_exact(&mut [0u8]).await.map_err(|e| stream(&e))?;
-                (send, recv)
+        let opened = match self.role {
+            Role::Sender => match self.connection.open_bi().await {
+                Ok((mut send, recv)) => send
+                    .write_all(&[OPENING])
+                    .await
+                    .map(|()| (send, recv))
+                    .map_err(|e| stream(&e)),
+                Err(e) => Err(stream(&e)),
+            },
+            Role::Receiver => match self.connection.accept_bi().await {
+                Ok((send, mut recv)) => recv
+                    .read_exact(&mut [0u8])
+                    .await
+                    .map(|()| (send, recv))
+                    .map_err(|e| stream(&e)),
+                Err(e) => Err(stream(&e)),
+            },
+        };
+        let (send, recv) = match opened {
+            Ok(streams) => streams,
+            Err(e) => {
+                self.abort().await;
+                return Err(e);
             }
         };
         Ok(Channel {
