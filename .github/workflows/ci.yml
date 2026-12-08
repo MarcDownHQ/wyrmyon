@@ -8,7 +8,30 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_TERM_COLOR: always
+
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: ShellCheck
+        run: shellcheck scripts/*.sh
+
   binary:
     strategy:
       fail-fast: false
@@ -16,6 +39,7 @@ jobs:
         include:
           - arch: x86_64
             runs-on: ubuntu-latest
+            coverage: true
           - arch: aarch64
             runs-on: ubuntu-24.04-arm
           - arch: aarch64-macos
@@ -29,39 +53,39 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Format
-        run: cargo fmt --all --check
+      - name: Toolchain
+        run: rustup toolchain install
+
+      - name: Cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.arch }}
+
+      - name: Tools
+        uses: taiki-e/install-action@f7e5d7c961414b23f5b25b2da9294395d08513ad # v2
+        with:
+          tool: ${{ matrix.coverage && 'cargo-nextest,cargo-llvm-cov' || 'cargo-nextest' }}
 
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
 
       - name: Test
-        run: cargo test --locked
+        if: ${{ !matrix.coverage }}
+        run: cargo nextest run --locked
 
-  coverage:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
-
-      - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@f7e5d7c961414b23f5b25b2da9294395d08513ad # v2
-        with:
-          tool: cargo-llvm-cov
-
-      - name: ShellCheck
-        run: shellcheck scripts/*.sh
-
-      - name: Line coverage at or above the floor
+      - name: Test, with line coverage at or above the floor
+        if: matrix.coverage
         run: scripts/coverage.sh --check
 
-  android:
+  android-test:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/mobile
+    env:
+      CARGO_PROFILE_RELEASE_LTO: false
+      RUSTC_WRAPPER: sccache
+      SCCACHE_GHA_ENABLED: true
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -71,15 +95,42 @@ jobs:
       - name: Flutter and Java, as pinned in .mise.toml
         uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
 
+      - name: sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+
       - name: Analyze
         run: flutter analyze
 
       - name: Test, calling the Rust side built for the host
         run: flutter test
 
+  android-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      CARGO_PROFILE_RELEASE_LTO: false
+      RUSTC_WRAPPER: sccache
+      SCCACHE_GHA_ENABLED: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Flutter and Java, as pinned in .mise.toml
+        uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+
+      - name: sccache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
       - name: The APK builds and carries the Rust library
         run: |
-          flutter build apk --release
+          flutter build apk --release --target-platform android-arm64
           unzip -l build/app/outputs/flutter-apk/app-release.apk | tee /dev/stderr | grep -q 'arm64-v8a/libwyrmyon_mobile.so'
 
   wheel:
@@ -95,7 +146,8 @@ jobs:
         with:
           target: x86_64-unknown-linux-gnu
           manylinux: auto
-          args: --release --locked --out dist
+          sccache: true
+          args: --locked --out dist
 
       - name: It carries both binaries
         run: |
