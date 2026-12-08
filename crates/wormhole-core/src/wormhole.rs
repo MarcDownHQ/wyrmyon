@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::convert::Infallible;
 use std::time::Duration;
 
 use serde_json::{Map, Value, json};
@@ -185,30 +186,28 @@ impl Pending {
     }
 
     pub async fn pair(self) -> Result<Wormhole, Error> {
-        match self.pair_until(std::future::pending()).await? {
-            Some(wormhole) => Ok(wormhole),
-            None => unreachable!("a pending future never finishes"),
-        }
+        let Ok(wormhole) = self.pair_or(std::future::pending::<Infallible>()).await?;
+        Ok(wormhole)
     }
 
     /// `pair`, unless `cancel` finishes first: then the nameplate and the
-    /// mailbox are given back as `abandon` does, and the result is `None`. A
-    /// side that stops waiting must not just drop the connection, or the
-    /// server keeps its claim and the next two sides find the mailbox crowded.
-    pub async fn pair_until(
+    /// mailbox are given back as `abandon` does, and the result is `Err` with
+    /// what `cancel` finished with. A side that stops waiting must not just
+    /// drop the connection, or the server keeps its claim and the next two
+    /// sides find the mailbox crowded.
+    pub async fn pair_or<T>(
         mut self,
-        cancel: impl Future<Output = ()>,
-    ) -> Result<Option<Wormhole>, Error> {
+        cancel: impl Future<Output = T>,
+    ) -> Result<Result<Wormhole, T>, Error> {
         let exchanged = tokio::select! {
-            exchanged = self.exchange() => Some(exchanged),
-            () = cancel => None,
+            exchanged = self.exchange() => exchanged,
+            cancelled = cancel => {
+                self.abandon().await;
+                return Ok(Err(cancelled));
+            }
         };
         match exchanged {
-            None => {
-                self.abandon().await;
-                Ok(None)
-            }
-            Some(Ok((inbox, their_app_versions))) => Ok(Some(Wormhole {
+            Ok((inbox, their_app_versions)) => Ok(Ok(Wormhole {
                 conn: self.conn,
                 side: self.side,
                 mailbox: self.mailbox,
@@ -217,7 +216,7 @@ impl Pending {
                 their_app_versions,
                 next_tx: 0,
             })),
-            Some(Err(e)) => {
+            Err(e) => {
                 let mood = e.mood();
                 close_session(self.conn, self.nameplate, Some(self.mailbox), mood).await;
                 Err(e)

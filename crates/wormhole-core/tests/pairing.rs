@@ -363,3 +363,15 @@ async fn a_forged_phase_under_the_peers_side_fails_as_tampering() {
     assert!(matches!(first, Err(Error::Tampered)), "{:?}", first.err());
     let _ = second.await;
 }
+
+#[tokio::test]
+async fn a_side_that_gives_up_releases_its_claim_and_says_why() {
+    let server = MailboxServer::start().await;
+    let pending = within(wyrmyon_wormhole::create(&config(&server, json!({})), 2))
+        .await
+        .unwrap();
+    let gave_up = within(pending.pair_or(async { "nobody came" })).await;
+    assert!(matches!(gave_up, Ok(Err("nobody came"))));
+    assert_eq!(server.claimed_nameplates(), Vec::<String>::new());
+    assert_eq!(server.moods(), vec!["lonely".to_owned()]);
+}

@@ -23,9 +23,10 @@ where one host gives a code and several followers join it.
 - **`Host::accept_until(cancel)`** and **`join_until(settings, code, cancel)`**:
   the same, given up when `cancel` finishes before the other side comes. They
   return `Ok(None)` after releasing the nameplate and closing the mailbox
-  (`Pending::pair_until` in wormhole-core, mood `lonely`). Dropping a plain
-  `accept` or `join` instead leaves the claim on the server, and the next two
-  sides on that code find the mailbox `crowded`.
+  (`Pending::pair_or` in wormhole-core, mood `lonely`; `pair` is `pair_or`
+  with a cancel that never finishes). Dropping a plain `accept` or `join`
+  instead leaves the claim on the server, and the next two sides on that code
+  find the mailbox `crowded`.
 
 ## On the mailbox
 
