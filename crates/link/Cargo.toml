@@ -1,0 +1,22 @@
+[package]
+name = "wyrmyon-link"
+description = "Pair two apps with a wormhole code, then talk over a verified iroh channel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json = "1.0.151"
+thiserror = "2.0.21"
+wyrmyon-transport-iroh = { path = "../transport-iroh" }
+wyrmyon-wormhole = { path = "../wormhole-core" }
+
+[dev-dependencies]
+tokio = { version = "1.53.2", features = ["rt-multi-thread", "macros", "time"] }
+wyrmyon-testkit = { path = "../testkit" }
