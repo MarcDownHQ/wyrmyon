@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Line coverage over the workspace, via cargo-llvm-cov. The CLI tests run the
-# built binaries, and their runs count too. crates/testkit is test
+# built binaries, and their runs count too. It runs the tests through
+# cargo-nextest when that is installed. crates/testkit is test
 # infrastructure and is left out, as is the app's Dart glue in crates/mobile
 # (the generated bridge and the calls only Dart makes).
 #
@@ -33,7 +34,7 @@ while [[ $# -gt 0 ]]; do
   --lcov) MODE=lcov ;;
   --) shift; EXTRA=("$@"); break ;;
   -h | --help)
-    sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'
+    sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'
     exit 0
     ;;
   *)
@@ -58,25 +59,27 @@ fi
 
 cd "$REPO_DIR"
 COMMON=(--workspace --locked --ignore-filename-regex "$IGNORE")
+RUN=()
+if cargo nextest --version >/dev/null 2>&1; then RUN=(nextest); fi
 
 case "$MODE" in
 check)
   info "Running coverage, floor ${FLOOR}% of lines..."
-  cargo llvm-cov "${COMMON[@]}" --summary-only --fail-under-lines "$FLOOR" "${EXTRA[@]+"${EXTRA[@]}"}"
+  cargo llvm-cov "${RUN[@]+"${RUN[@]}"}" "${COMMON[@]}" --summary-only --fail-under-lines "$FLOOR" "${EXTRA[@]+"${EXTRA[@]}"}"
   success "Line coverage is at or above ${FLOOR}%."
   ;;
 html)
   info "Running coverage (html)..."
-  cargo llvm-cov "${COMMON[@]}" --html --open "${EXTRA[@]+"${EXTRA[@]}"}"
+  cargo llvm-cov "${RUN[@]+"${RUN[@]}"}" "${COMMON[@]}" --html --open "${EXTRA[@]+"${EXTRA[@]}"}"
   ;;
 lcov)
   info "Running coverage (lcov)..."
-  cargo llvm-cov "${COMMON[@]}" --lcov --output-path target/llvm-cov/lcov.info "${EXTRA[@]+"${EXTRA[@]}"}"
+  cargo llvm-cov "${RUN[@]+"${RUN[@]}"}" "${COMMON[@]}" --lcov --output-path target/llvm-cov/lcov.info "${EXTRA[@]+"${EXTRA[@]}"}"
   success "Report at target/llvm-cov/lcov.info"
   ;;
 summary)
   info "Running coverage..."
-  cargo llvm-cov "${COMMON[@]}" --summary-only "${EXTRA[@]+"${EXTRA[@]}"}"
+  cargo llvm-cov "${RUN[@]+"${RUN[@]}"}" "${COMMON[@]}" --summary-only "${EXTRA[@]+"${EXTRA[@]}"}"
   echo
   info "Most uncovered lines:"
   cargo llvm-cov report --ignore-filename-regex "$IGNORE" --summary-only |
