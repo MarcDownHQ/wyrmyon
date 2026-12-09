@@ -142,8 +142,11 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ hashFiles('apps/mobile/android/**/*.gradle.kts', 'apps/mobile/android/gradle/wrapper/gradle-wrapper.properties', 'apps/mobile/pubspec.lock') }}
-          restore-keys: gradle-
+          key: gradle-${{ hashFiles('apps/mobile/android/**/*.gradle.kts', 'apps/mobile/android/gradle/wrapper/gradle-wrapper.properties', 'apps/mobile/pubspec.lock') }}-${{ github.sha }}
+          restore-keys: gradle-${{ hashFiles('apps/mobile/android/**/*.gradle.kts', 'apps/mobile/android/gradle/wrapper/gradle-wrapper.properties', 'apps/mobile/pubspec.lock') }}-
+
+      - name: Gradle's build cache on
+        run: mkdir -p ~/.gradle && echo 'org.gradle.caching=true' >>~/.gradle/gradle.properties
 
       - name: The APK builds and carries the Rust library
         run: |
