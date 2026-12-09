@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-09
+
 ### Changed
 
 - The project moved to `github.com/MarcDownHQ/wyrmyon`: the install scripts,
