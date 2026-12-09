@@ -146,9 +146,11 @@ jobs:
           restore-keys: gradle-
 
       - name: The APK builds and carries the Rust library
+        env:
+          MODE: ${{ github.event_name == 'push' && 'release' || 'debug' }}
         run: |
-          flutter build apk --release --target-platform android-arm64
-          unzip -l build/app/outputs/flutter-apk/app-release.apk | tee /dev/stderr | grep -q 'arm64-v8a/libwyrmyon_mobile.so'
+          flutter build apk "--$MODE" --target-platform android-arm64
+          unzip -l "build/app/outputs/flutter-apk/app-$MODE.apk" | tee /dev/stderr | grep -q 'arm64-v8a/libwyrmyon_mobile.so'
 
       - name: sccache stats
         run: sccache --show-stats
