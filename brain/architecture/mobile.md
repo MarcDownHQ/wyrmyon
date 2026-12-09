@@ -200,9 +200,8 @@ install beside a release one instead of over it.
 
 CI installs Flutter and Java through mise. Its `android-test` job runs
 `flutter analyze` and `flutter test`; `android-apk` runs
-`flutter build apk --target-platform android-arm64` and checks the APK holds
-the arm64 library: a debug APK on pull requests, a release one, through R8, on
-pushes to `master`. Both compile the Rust side through sccache with
+`flutter build apk --release --target-platform android-arm64` and checks the
+APK holds the arm64 library. Both compile the Rust side through sccache with
 LTO off, which only CI does. The generated bridge is not
 regenerated in CI.
 
