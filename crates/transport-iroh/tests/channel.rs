@@ -132,6 +132,7 @@ async fn either_side_opens_streams_beside_the_messages() {
         let mut back = guest.open_stream().await.unwrap();
         let big = vec![9; 3 * MAX_MESSAGE];
         bulk.write_all(&big).await.unwrap();
+        bulk.flush().await.unwrap();
         bulk.shutdown().await.unwrap();
         host.send(b"after the bulk").await.unwrap();
         assert_eq!(guest.receive().await.unwrap().unwrap(), b"after the bulk");
@@ -152,4 +153,17 @@ async fn either_side_opens_streams_beside_the_messages() {
     });
     host.close().await;
     assert!(within(waiting).await.unwrap().unwrap().is_none());
+}
+
+#[tokio::test]
+async fn an_aborted_side_ends_its_streams_with_an_error() {
+    let (host, guest) = channels().await;
+    let guest = Arc::new(guest);
+    let waiting = tokio::spawn({
+        let guest = guest.clone();
+        async move { guest.accept_stream().await.map(|s| s.is_some()) }
+    });
+    host.abort().await;
+    assert!(within(waiting).await.unwrap().is_err());
+    assert!(within(guest.open_stream()).await.is_err());
 }
