@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use wyrmyon_transport_iroh::{Channel, IrohTransport, MAX_MESSAGE, Relays, Role, Route};
 use wyrmyon_wormhole::Key;
 
@@ -121,4 +122,34 @@ async fn a_side_that_never_opens_a_channel_is_not_taken_for_one() {
         assert!(guest.is_err());
     })
     .await;
+}
+
+#[tokio::test]
+async fn either_side_opens_streams_beside_the_messages() {
+    let (host, guest) = channels().await;
+    within(async {
+        let mut bulk = host.open_stream().await.unwrap();
+        let mut back = guest.open_stream().await.unwrap();
+        let big = vec![9; 3 * MAX_MESSAGE];
+        bulk.write_all(&big).await.unwrap();
+        bulk.shutdown().await.unwrap();
+        host.send(b"after the bulk").await.unwrap();
+        assert_eq!(guest.receive().await.unwrap().unwrap(), b"after the bulk");
+        let mut bulk_in = guest.accept_stream().await.unwrap().unwrap();
+        let mut got = Vec::new();
+        bulk_in.read_to_end(&mut got).await.unwrap();
+        assert_eq!(got, big);
+        back.write_all(b"reply").await.unwrap();
+        back.shutdown().await.unwrap();
+        let (_, mut recv) = host.accept_stream().await.unwrap().unwrap().into_split();
+        assert_eq!(recv.read_to_end(64).await.unwrap(), b"reply");
+    })
+    .await;
+    let guest = Arc::new(guest);
+    let waiting = tokio::spawn({
+        let guest = guest.clone();
+        async move { guest.accept_stream().await }
+    });
+    host.close().await;
+    assert!(within(waiting).await.unwrap().unwrap().is_none());
 }
