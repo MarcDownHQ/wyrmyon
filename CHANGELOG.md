@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- `Channel::open_stream` and `Channel::accept_stream`: byte streams beside a
+  link's messages, opened by either side, so bulk data never holds the messages
+  up.
+
 ## [0.9.1] - 2026-12-09
 
 ### Changed
