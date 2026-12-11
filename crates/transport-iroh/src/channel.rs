@@ -116,11 +116,14 @@ impl Channel {
         Ok(Stream { send, recv })
     }
 
-    /// The next stream the other side opened; None once it closed the connection.
+    /// The next stream the other side opened; None once either side closed the connection.
     pub async fn accept_stream(&self) -> Result<Option<Stream>, Error> {
         let (send, mut recv) = match self.pipe.connection.accept_bi().await {
             Ok(streams) => streams,
-            Err(iroh::endpoint::ConnectionError::ApplicationClosed(_)) => return Ok(None),
+            Err(
+                iroh::endpoint::ConnectionError::ApplicationClosed(_)
+                | iroh::endpoint::ConnectionError::LocallyClosed,
+            ) => return Ok(None),
             Err(e) => return Err(Error::Stream(e.to_string())),
         };
         recv.read_exact(&mut [0u8])
