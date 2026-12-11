@@ -2,7 +2,9 @@ use serde_json::{Value, json};
 use wyrmyon_transport_iroh::{IrohInfo, IrohTransport, Role, TRANSPORT};
 use wyrmyon_wormhole::{Config, Mood, Wormhole};
 
-pub use wyrmyon_transport_iroh::{Channel, MAX_MESSAGE, Relays, Route};
+pub use wyrmyon_transport_iroh::{
+    Channel, MAX_MESSAGE, RecvStream, Relays, Route, SendStream, Stream,
+};
 pub use wyrmyon_wormhole::{Code, CodeError, PUBLIC_RELAY};
 
 pub const IROH_MESSAGE: &str = "wyrmyon-iroh-v1";

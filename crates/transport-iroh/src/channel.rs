@@ -1,4 +1,9 @@
+use std::io;
+use std::pin::Pin;
+use std::task::{Context, Poll};
+
 use iroh::endpoint::{RecvStream, SendStream, VarInt};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::{Mutex, watch};
 
 use crate::{CLOSE_WAIT, Error, IrohPipe, Role, Route};
@@ -97,6 +102,33 @@ impl Channel {
         }
     }
 
+    /// A new byte stream beside the messages, which the other side gets from `accept_stream`.
+    pub async fn open_stream(&self) -> Result<Stream, Error> {
+        let (mut send, recv) = self
+            .pipe
+            .connection
+            .open_bi()
+            .await
+            .map_err(|e| Error::Stream(e.to_string()))?;
+        send.write_all(&[OPENING])
+            .await
+            .map_err(|e| Error::Stream(e.to_string()))?;
+        Ok(Stream { send, recv })
+    }
+
+    /// The next stream the other side opened; None once it closed the connection.
+    pub async fn accept_stream(&self) -> Result<Option<Stream>, Error> {
+        let (send, mut recv) = match self.pipe.connection.accept_bi().await {
+            Ok(streams) => streams,
+            Err(iroh::endpoint::ConnectionError::ApplicationClosed(_)) => return Ok(None),
+            Err(e) => return Err(Error::Stream(e.to_string())),
+        };
+        recv.read_exact(&mut [0u8])
+            .await
+            .map_err(|e| Error::Stream(e.to_string()))?;
+        Ok(Some(Stream { send, recv }))
+    }
+
     pub async fn abort(self) {
         self.pipe.abort().await;
     }
@@ -108,6 +140,49 @@ impl Channel {
         }
         self.pipe.connection.close(VarInt::from_u32(DONE), b"done");
         self.pipe.endpoint.close().await;
+    }
+}
+
+/// A byte stream beside a channel's messages: it ends when either side shuts its writing down.
+pub struct Stream {
+    send: SendStream,
+    recv: RecvStream,
+}
+
+impl Stream {
+    #[must_use]
+    pub fn into_split(self) -> (SendStream, RecvStream) {
+        (self.send, self.recv)
+    }
+}
+
+impl AsyncRead for Stream {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.recv).poll_read(cx, buf)
+    }
+}
+
+impl AsyncWrite for Stream {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        Pin::new(&mut self.send)
+            .poll_write(cx, buf)
+            .map_err(io::Error::other)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.send).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.send).poll_shutdown(cx)
     }
 }
 
