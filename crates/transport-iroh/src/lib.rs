@@ -11,14 +11,15 @@ use std::time::Duration;
 
 use futures_util::stream::FuturesUnordered;
 use futures_util::{FutureExt, StreamExt};
-use iroh::endpoint::{Connection, PathEvent, PathId, PathStats, RecvStream, SendStream, presets};
+use iroh::endpoint::{Connection, PathEvent, PathId, PathStats, presets};
+pub use iroh::endpoint::{RecvStream, SendStream};
 use iroh::{Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, SecretKey, TransportAddr};
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use wyrmyon_wormhole::Key;
 
 pub use blobs::{Fetched, Offered, Reader};
-pub use channel::{Channel, MAX_MESSAGE};
+pub use channel::{Channel, MAX_MESSAGE, Stream};
 pub use collection::{
     Collection, MAX_FILES, MAX_MANIFEST, Manifest, ManifestFile, Opening, Placement, Source,
     Streamed, Under, Writer,
