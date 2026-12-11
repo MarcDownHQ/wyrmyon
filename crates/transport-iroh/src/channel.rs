@@ -120,10 +120,12 @@ impl Channel {
     pub async fn accept_stream(&self) -> Result<Option<Stream>, Error> {
         let (send, mut recv) = match self.pipe.connection.accept_bi().await {
             Ok(streams) => streams,
-            Err(
-                iroh::endpoint::ConnectionError::ApplicationClosed(_)
-                | iroh::endpoint::ConnectionError::LocallyClosed,
-            ) => return Ok(None),
+            Err(iroh::endpoint::ConnectionError::ApplicationClosed(closed))
+                if closed.error_code == VarInt::from_u32(DONE) =>
+            {
+                return Ok(None);
+            }
+            Err(iroh::endpoint::ConnectionError::LocallyClosed) => return Ok(None),
             Err(e) => return Err(Error::Stream(e.to_string())),
         };
         recv.read_exact(&mut [0u8])
