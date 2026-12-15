@@ -8,6 +8,12 @@
   link's messages, opened by either side, so bulk data never holds the messages
   up.
 
+### Fixed
+
+- Sending from the Android app to a wyrm on the same network now stays
+  direct. Before, the direct path kept closing and most of the transfer went
+  through the relay, so even small files took up to a minute.
+
 ## [0.9.1] - 2026-12-09
 
 ### Changed

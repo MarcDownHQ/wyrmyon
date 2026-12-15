@@ -83,6 +83,15 @@ after the 30 s idle timeout, and an ack still in flight is lost. Every path
 out of `IrohTransport::connect` and `IrohPipe::finish` closes the endpoint, and
 the side that writes the ack waits for the other's close first.
 
+## No UDP segmentation offload on Android
+
+Some Android Wi-Fi drivers silently drop UDP GSO batches: a phone's first
+datagrams arrive, then everything it sends in bulk vanishes, so each direct path
+it sends on starves until iroh's 15 s path idle timeout and the transfer falls
+back to the relay. Seen on a Galaxy A55 sending over a LAN: 2 MB took about 39 s
+at 3% direct, about 4 s at 99% direct once GSO was off. The endpoint turns
+segmentation offload off on Android only; other platforms keep it.
+
 ## iroh-blobs inside the bound connection, one store per hash
 
 The receiver fetches with iroh-blobs over the very connection that passed the
