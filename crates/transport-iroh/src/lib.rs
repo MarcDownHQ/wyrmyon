@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use futures_util::stream::FuturesUnordered;
 use futures_util::{FutureExt, StreamExt};
-use iroh::endpoint::{Connection, PathEvent, PathId, PathStats, presets};
+use iroh::endpoint::{Connection, PathEvent, PathId, PathStats, QuicTransportConfig, presets};
 pub use iroh::endpoint::{RecvStream, SendStream};
 use iroh::{Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, SecretKey, TransportAddr};
 use serde::{Deserialize, Serialize};
@@ -232,6 +232,7 @@ impl IrohTransport {
 
     pub async fn bind(role: Role, relays: Relays) -> Result<Self, Error> {
         let endpoint = Endpoint::builder(presets::Minimal)
+            .transport_config(quic_config())
             .secret_key(SecretKey::generate())
             .alpns(vec![ALPN.to_vec()])
             .relay_mode(relay_mode(&relays))
@@ -482,6 +483,14 @@ async fn follow_paths(
             _ => {}
         }
     }
+}
+
+// Some Android Wi-Fi drivers silently drop UDP GSO batches, which starves every
+// direct path a phone sends on until it times out (brain/decisions.md).
+fn quic_config() -> QuicTransportConfig {
+    QuicTransportConfig::builder()
+        .enable_segmentation_offload(!cfg!(target_os = "android"))
+        .build()
 }
 
 fn relay_mode(relays: &Relays) -> RelayMode {
