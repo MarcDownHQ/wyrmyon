@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-15
+
 ### Added
 
 - `Channel::open_stream` and `Channel::accept_stream`: byte streams beside a
