@@ -64,6 +64,20 @@ a message channel on a second bidirectional stream:
 - The connection's 30 s idle timeout still applies. The app must send something
   more often than that.
 
+## Byte streams
+
+Bulk data goes beside the messages, never through them, so it cannot hold a
+message up:
+
+- Either side calls `Channel::open_stream`, which opens a new bidirectional
+  stream and writes the same opening byte (`1`). The other side gets it from
+  `accept_stream`, which reads that byte and does not check it.
+- A `Stream` is `AsyncRead` + `AsyncWrite`, or `into_split` for its two halves.
+  It ends when either side shuts its writing down.
+- `accept_stream` returns `None` once either side closed the channel with
+  `close` (code 0) or this side closed it. A connection lost or aborted is an
+  error.
+
 ## Sources
 
 - [crates/link/src/lib.rs](../../crates/link/src/lib.rs)

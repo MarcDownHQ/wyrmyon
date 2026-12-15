@@ -79,7 +79,8 @@ never touch n0's iroh relays: `tests/support` disables them.
   2-byte big-endian port, then the status byte (`0` connected, `1` not
   shared, `2` unreachable). For `wyrmyon-link`: the `{"error": ...}` refusal,
   the message channel's opening byte `1` on the second bidirectional stream,
-  and its 4-byte big-endian length prefix (64 KiB at most).
+  and its 4-byte big-endian length prefix (64 KiB at most), and the same
+  opening byte `1` on every byte stream `open_stream` opens.
 - Never put an `iroh-blobs` ALPN on the endpoint: blobs are served only on the
   bound connection.
 - Close iroh endpoints, never just drop them (see `brain/decisions.md`).
