@@ -115,6 +115,11 @@ async fn a_c_program_hosts_and_a_c_program_joins_with_the_code() {
                 break from;
             }
         };
+        // A stranger on this machine writing to the host's side of the bridge is not heard: only the host's program
+        // speaks for the host.
+        let stranger = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        stranger.send_to(b"stranger", from).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
         host_program.send_to(b"welcome", from).unwrap();
         guest_program
             .set_read_timeout(Some(Duration::from_secs(10)))
@@ -122,12 +127,13 @@ async fn a_c_program_hosts_and_a_c_program_joins_with_the_code() {
         let (size, _) = guest_program.recv_from(&mut buffer).unwrap();
         assert_eq!(&buffer[..size], b"welcome");
 
+        // The host leaves: the guest's bridge says it ended.
         // SAFETY: each closed once, not used after.
-        unsafe { ffi::wyrmyon_udp_close(guest) };
-        until("the host saw the guest leave", || status(host).1 == 0);
-        assert_eq!(status(host).0, 0);
-        // SAFETY: closed once.
         unsafe { ffi::wyrmyon_udp_close(host) };
+        until("the guest saw the host leave", || status(guest).0 == -1);
+        assert_eq!(status(guest).1, 0);
+        // SAFETY: closed once.
+        unsafe { ffi::wyrmyon_udp_close(guest) };
     })
     .await
     .unwrap();

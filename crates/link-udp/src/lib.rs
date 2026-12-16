@@ -46,7 +46,7 @@ pub struct Status {
 struct Shared {
     status: Status,
     port: u16,
-    routes: Vec<(usize, Option<Route>)>,
+    routes: Vec<(usize, watch::Receiver<Option<Route>>)>, // each channel's path, read when asked
     next_id: usize,
 }
 
@@ -123,7 +123,7 @@ impl Bridge {
         status.relayed = shared
             .routes
             .iter()
-            .any(|(_, route)| *route == Some(Route::Relay));
+            .any(|(_, route)| *route.borrow() == Some(Route::Relay));
         status
     }
 }
@@ -251,11 +251,9 @@ async fn carry(
         if !host {
             shared.port = socket.local_addr().map_or(0, |a| a.port());
         }
-        shared.routes.push((id, *channel.route().borrow()));
+        shared.routes.push((id, channel.route()));
         id
     };
-    let mut route = channel.route();
-    let mut following = true; // the route's sender is alive
     let mut program = target;
     let mut buffer = vec![0u8; 65_536];
     let ended = loop {
@@ -288,15 +286,6 @@ async fn carry(
                 Ok(Some(message)) => deliver(&socket, program, &message).await,
                 _ => break "The other side left",
             },
-            changed = route.changed(), if following => {
-                following = changed.is_ok();
-                if following {
-                    let now = *route.borrow();
-                    if let Some(entry) = lock(&state).routes.iter_mut().find(|(i, _)| *i == id) {
-                        entry.1 = now;
-                    }
-                }
-            }
         }
     };
     {

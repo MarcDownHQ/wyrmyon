@@ -168,3 +168,27 @@ pub unsafe extern "C" fn wyrmyon_udp_close(bridge: *mut Bridge) {
         drop(unsafe { Box::from_raw(bridge) });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::copy_out;
+
+    #[test]
+    fn a_cut_value_ends_on_a_character_boundary_and_says_its_whole_length() {
+        let mut out = [1 as std::ffi::c_char; 4];
+        // "é" is two bytes: three bytes of room take "a" and "é", not half of the second "é".
+        assert_eq!(copy_out("aéé", out.as_mut_ptr(), 4), 5);
+        // SAFETY: copy_out NUL-terminates it.
+        let cut = unsafe { std::ffi::CStr::from_ptr(out.as_ptr()) };
+        assert_eq!(cut.to_str().unwrap(), "aé");
+        assert_eq!(copy_out("aéé", out.as_mut_ptr(), 3), 5);
+        // SAFETY: as above.
+        assert_eq!(
+            unsafe { std::ffi::CStr::from_ptr(out.as_ptr()) }
+                .to_str()
+                .unwrap(),
+            "a"
+        );
+        assert_eq!(copy_out("value", std::ptr::null_mut(), 8), 5);
+    }
+}
