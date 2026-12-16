@@ -48,6 +48,7 @@ struct Shared {
     port: u16,
     routes: Vec<(usize, watch::Receiver<Option<Route>>)>, // each channel's path, read when asked
     next_id: usize,
+    carrying: usize, // channels being carried, from the moment one is accepted until it is closed
 }
 
 type State = Arc<Mutex<Shared>>;
@@ -137,7 +138,7 @@ impl Drop for Bridge {
             let state = Arc::clone(&self.state);
             runtime.block_on(async move {
                 for _ in 0..50 {
-                    if lock(&state).routes.is_empty() {
+                    if lock(&state).carrying == 0 {
                         break;
                     }
                     tokio::time::sleep(std::time::Duration::from_millis(10)).await;
@@ -171,6 +172,7 @@ fn new_state(text: &str) -> State {
         port: 0,
         routes: Vec::new(),
         next_id: 0,
+        carrying: 0,
     }))
 }
 
@@ -195,6 +197,7 @@ async fn accept(host: Host, port: u16, state: State, stop: watch::Receiver<bool>
         match host.accept().await {
             Ok(channel) => {
                 say(&state, Phase::Linked, "A player joined");
+                lock(&state).carrying += 1;
                 tokio::spawn(carry(
                     channel,
                     Some(target),
@@ -228,6 +231,7 @@ async fn follow(settings: Settings, code: Code, state: State, stop: watch::Recei
         Err(e) => return say(&state, Phase::Ended, &describe(&e)),
     };
     say(&state, Phase::Linked, "Connected to the host");
+    lock(&state).carrying += 1;
     carry(channel, None, state, false, stop).await;
 }
 
@@ -240,6 +244,7 @@ async fn carry(
     host: bool,
     mut stop: watch::Receiver<bool>,
 ) {
+    let _carried = Carried(Arc::clone(&state));
     let socket = match UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await {
         Ok(socket) => socket,
         Err(e) => return say(&state, Phase::Ended, &e.to_string()),
@@ -257,34 +262,27 @@ async fn carry(
     let mut program = target;
     let mut buffer = vec![0u8; 65_536];
     let ended = loop {
-        tokio::select! {
-            _ = stop.changed() => break "Closed",
+        // Every way out goes through one line per reason, whichever side or branch sees it first.
+        let from_peer = tokio::select! {
+            // (wait_for, not changed: a channel accepted after the bridge was closed sees the close too)
+            () = async { drop(stop.wait_for(|stopped| *stopped).await) } => break "Closed",
             sent = socket.recv_from(&mut buffer) => {
                 let Ok((size, from)) = sent else { break "The local port failed" };
-                if target.is_none() {
-                    program = Some(from);
-                }
-                if target.is_some_and(|t| t != from) {
-                    continue; // only the host's program speaks for the host
-                }
-                let datagram = &buffer[..size];
-                // The path's size can shrink between asking and sending: a refused datagram goes as a message.
-                let fits = channel.max_datagram_size().is_some_and(|max| size <= max);
-                let gone = (fits && channel.send_datagram(datagram).is_ok())
-                    || channel.send(datagram).await.is_ok();
-                if !gone {
+                program = target.or(Some(from));
+                // Only the host's program speaks for the host; the rest goes over the channel.
+                let theirs = target.is_none_or(|t| t == from);
+                if theirs && !forward(&channel, &buffer[..size]).await {
                     break "The other side left";
                 }
+                continue;
             }
-            got = channel.receive_datagram() => match got {
-                Ok(Some(datagram)) => deliver(&socket, program, &datagram).await,
-                _ => break "The other side left",
-            },
-            got = channel.receive() => match got {
-                Ok(Some(message)) => deliver(&socket, program, &message).await,
-                _ => break "The other side left",
-            },
-        }
+            got = channel.receive_datagram() => got,
+            got = channel.receive() => got,
+        };
+        let Ok(Some(datagram)) = from_peer else {
+            break "The other side left";
+        };
+        deliver(&socket, program, &datagram).await;
     };
     {
         let mut shared = lock(&state);
@@ -304,6 +302,24 @@ async fn carry(
         say(&state, Phase::Ended, ended);
     }
     channel.abort().await;
+}
+
+/// Counts a carried channel off however `carry` ends.
+struct Carried(State);
+
+impl Drop for Carried {
+    fn drop(&mut self) {
+        lock(&self.0).carrying -= 1;
+    }
+}
+
+/// Sends a datagram from the local program over the channel: as a datagram when the path takes it (its size can
+/// shrink between asking and sending), else as a message. False when the channel is gone.
+async fn forward(channel: &Channel, datagram: &[u8]) -> bool {
+    let fits = channel
+        .max_datagram_size()
+        .is_some_and(|max| datagram.len() <= max);
+    (fits && channel.send_datagram(datagram).is_ok()) || channel.send(datagram).await.is_ok()
 }
 
 async fn deliver(socket: &UdpSocket, program: Option<SocketAddr>, datagram: &[u8]) {
