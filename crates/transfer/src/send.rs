@@ -12,7 +12,7 @@ use wyrmyon_wormhole::Wormhole;
 
 use crate::events::{Cancelled, Events};
 use crate::protocol::{self, Answer, AppMessage, CollectionOffer, Offer};
-use crate::source::Source;
+use crate::source::{Reader, Source};
 use crate::{Connection, Options, Pipe, await_ack, send_stream};
 
 #[derive(Default)]
@@ -151,20 +151,57 @@ impl Hashing<(Offered, Manifest)> {
 impl Hashing<(Offered, Manifest)> {
     pub fn tree(tree: Arc<crate::Tree>) -> Self {
         Self::start(tree.numbytes(), move |mut progress| async move {
-            let mut streams = Vec::with_capacity(tree.members.len());
-            for member in &tree.members {
-                let reader = member.source.open().await.map_err(|e| {
-                    wyrmyon_transport_iroh::Error::Blob(format!("{}: {e}", member.name))
-                })?;
-                streams.push(Streamed {
-                    reader,
+            let streams = tree
+                .members
+                .iter()
+                .map(|member| Streamed {
+                    reader: Box::new(OpenedOnRead::new(Arc::clone(&member.source))),
                     size: member.source.size(),
                     name: member.name.clone(),
                     mode: member.mode,
-                });
-            }
+                })
+                .collect();
             Offered::import_streams(streams, &tree.dirs, &mut progress).await
         })
+    }
+}
+
+type Opening = std::pin::Pin<Box<dyn Future<Output = std::io::Result<Reader>> + Send>>;
+
+enum Lazily {
+    Opening(Opening),
+    Open(Reader),
+}
+
+struct OpenedOnRead(std::sync::Mutex<Lazily>);
+
+impl OpenedOnRead {
+    fn new(source: Arc<dyn Source>) -> Self {
+        Self(std::sync::Mutex::new(Lazily::Opening(Box::pin(
+            async move { source.open().await },
+        ))))
+    }
+}
+
+impl tokio::io::AsyncRead for OpenedOnRead {
+    fn poll_read(
+        self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        let state = self
+            .get_mut()
+            .0
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        loop {
+            match state {
+                Lazily::Opening(opening) => {
+                    *state = Lazily::Open(std::task::ready!(opening.as_mut().poll(cx))?);
+                }
+                Lazily::Open(reader) => return std::pin::Pin::new(reader).poll_read(cx, buf),
+            }
+        }
     }
 }
 
