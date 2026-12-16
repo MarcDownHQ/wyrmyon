@@ -42,7 +42,9 @@ three tries per code ([link.md](link.md)).
 `include/wyrmyon_link_udp.h`: `wyrmyon_udp_host`, `wyrmyon_udp_join`,
 `wyrmyon_udp_code`, `wyrmyon_udp_port`, `wyrmyon_udp_status`,
 `wyrmyon_udp_close`. Strings are UTF-8 and NUL-terminated; every out buffer is
-cut on a character boundary and the full length returned. A Windows build for
+cut on a character boundary and the full length returned. It uses the public
+mailbox and n0's relays unless `WYRMYON_RELAY_URL` or `WYRMYON_IROH_RELAYS` say
+otherwise (as for the CLI), so an app's own tests can run without them. A Windows build for
 programs that do not ship the Visual C++ runtime uses
 `RUSTFLAGS="-C target-feature=+crt-static"`.
 
@@ -52,3 +54,4 @@ programs that do not ship the Visual C++ runtime uses
 - [crates/link-udp/src/ffi.rs](../../crates/link-udp/src/ffi.rs)
 - [crates/link-udp/include/wyrmyon_link_udp.h](../../crates/link-udp/include/wyrmyon_link_udp.h)
 - [crates/link-udp/tests/bridge.rs](../../crates/link-udp/tests/bridge.rs)
+- [crates/link-udp/tests/ffi.rs](../../crates/link-udp/tests/ffi.rs)

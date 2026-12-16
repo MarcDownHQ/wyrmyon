@@ -33,8 +33,23 @@ fn copy_out(value: &str, out: *mut c_char, capacity: usize) -> usize {
     value.len()
 }
 
+/// The public servers, unless `WYRMYON_RELAY_URL` names another mailbox or `WYRMYON_IROH_RELAYS` other relays (as
+/// for the CLI): an app's tests run without the public servers that way.
 fn settings(appid: *const c_char, app: *const c_char) -> Option<Settings> {
-    Some(Settings::new(&text(appid)?, &text(app)?))
+    let mut settings = Settings::new(&text(appid)?, &text(app)?);
+    if let Some(url) = std::env::var("WYRMYON_RELAY_URL")
+        .ok()
+        .filter(|u| !u.is_empty())
+    {
+        settings.relay_url = url;
+    }
+    if let Some(relays) = std::env::var("WYRMYON_IROH_RELAYS")
+        .ok()
+        .and_then(|r| r.parse().ok())
+    {
+        settings.iroh_relays = relays;
+    }
+    Some(settings)
 }
 
 /// A host on a fresh code; followers' datagrams go to 127.0.0.1:`port`. Null when an argument is missing or the

@@ -68,6 +68,7 @@ async fn followers_programs_reach_the_hosts_and_hear_its_answers() {
         let host = Bridge::host(host_settings, 2, echo()).unwrap();
         let code = host.code().unwrap().to_owned();
         assert_eq!(host.status().phase, Phase::Waiting);
+        let mut followers = Vec::new();
         for follower in [a, b] {
             let bridge = Bridge::join(follower, &code).unwrap();
             assert!(bridge.code().is_none());
@@ -79,10 +80,18 @@ async fn followers_programs_reach_the_hosts_and_hear_its_answers() {
             let big = vec![7u8; 5000];
             let answer = ask(&program, bridge.port(), &big);
             assert_eq!((answer.len(), &answer[..5]), (5005, &b"echo:"[..]));
+            followers.push(bridge);
         }
         until("both linked", || host.status().linked == 2);
         let status = host.status();
         assert_eq!((status.phase, status.relayed), (Phase::Linked, false));
+        // One leaves: the host goes on with the other.
+        drop(followers.pop());
+        until("one left", || host.status().linked == 1);
+        assert_eq!(
+            (host.status().phase, host.status().text.as_str()),
+            (Phase::Linked, "A player left")
+        );
         drop(host);
     })
     .await
@@ -116,6 +125,53 @@ async fn a_follower_of_another_game_is_told_so() {
         until("ended", || bridge.status().phase == Phase::Ended);
         assert_eq!(bridge.status().text, "That code is for another game");
         assert!(Bridge::join(settings(&server, "game-v1"), "not a code").is_err());
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn three_wrong_codes_retire_the_hosts_code() {
+    let server = MailboxServer::start().await;
+    let host_settings = settings(&server, "game-v1");
+    let guessers: Vec<Settings> = (0..3).map(|_| settings(&server, "game-v1")).collect();
+    tokio::task::spawn_blocking(move || {
+        let host = Bridge::host(host_settings, 2, echo()).unwrap();
+        let nameplate = host.code().unwrap().split('-').next().unwrap().to_owned();
+        for (i, guesser) in guessers.into_iter().enumerate() {
+            let bridge = Bridge::join(guesser, &format!("{nameplate}-wrong-guess")).unwrap();
+            until("refused", || bridge.status().phase == Phase::Ended);
+            assert!(
+                bridge.status().text.starts_with("The code did not match"),
+                "{}",
+                bridge.status().text
+            );
+            if i < 2 {
+                assert_eq!(host.status().phase, Phase::Waiting);
+            }
+        }
+        until("retired", || host.status().phase == Phase::Ended);
+        assert_eq!(
+            host.status().text,
+            "Too many wrong codes: host a new session for a new code"
+        );
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_follower_with_no_mailbox_is_told_why() {
+    let settings = Settings {
+        relay_url: "ws://127.0.0.1:9/v1".to_owned(),
+        iroh_relays: Relays::Disabled,
+        ..Settings::new("example.org/game", "game-v1")
+    };
+    tokio::task::spawn_blocking(move || {
+        let bridge = Bridge::join(settings, "1234567-some-words").unwrap();
+        until("ended", || bridge.status().phase == Phase::Ended);
+        assert_ne!(bridge.status().text, "");
+        assert_eq!(bridge.port(), 0);
     })
     .await
     .unwrap();

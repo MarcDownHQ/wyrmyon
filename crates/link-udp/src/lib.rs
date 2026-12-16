@@ -132,9 +132,6 @@ impl Drop for Bridge {
     /// Closes every channel, so that the other side hears it at once (not at the 30 s idle timeout). Must not be
     /// called from inside an async runtime.
     fn drop(&mut self) {
-        if let Some(task) = self.task.take() {
-            task.abort();
-        }
         let _ = self.stop.send(true);
         if let Some(runtime) = self.runtime.take() {
             let state = Arc::clone(&self.state);
@@ -146,6 +143,10 @@ impl Drop for Bridge {
                     tokio::time::sleep(std::time::Duration::from_millis(10)).await;
                 }
             });
+            // A follower's channel runs in this task: it is aborted only once the channel closed.
+            if let Some(task) = self.task.take() {
+                task.abort();
+            }
             runtime.shutdown_timeout(std::time::Duration::from_secs(1));
         }
     }
