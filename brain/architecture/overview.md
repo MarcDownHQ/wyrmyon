@@ -12,6 +12,7 @@ crate, and the CLI and the app share one transfer library
 | `crates/transport-classic` | `wyrmyon-transport-classic` | TCP hint racing, transit relay, encrypted records |
 | `crates/transport-iroh` | `wyrmyon-transport-iroh` | iroh endpoint, address exchange, peer pinning, channel binding, verified blobs (iroh-blobs), the message channel |
 | `crates/link` | `wyrmyon-link` | Pairing for other apps: a wormhole code, then a message channel over iroh ([link.md](link.md)) |
+| `crates/link-udp` | `wyrmyon-link-udp` | A C library: programs that speak UDP linked by a code, their datagrams over link channels ([link-udp.md](link-udp.md)) |
 | `crates/transfer` | `wyrmyon-transfer` | App messages, transport choice, the pipe, sending a source and receiving into a sink ([transfer.md](transfer.md)) |
 | `crates/mobile` | `wyrmyon-mobile` | The Android app's Rust side: sending a stream or text, receiving into a descriptor, progress updates, bridged to Dart ([mobile.md](mobile.md)) |
 | `crates/cli` | `wyrmyon` | clap, progress, prompts, destinations, zips; the `wyrmyon` and `wyrm` binaries |

@@ -167,3 +167,31 @@ async fn an_aborted_side_ends_its_streams_with_an_error() {
     assert!(within(waiting).await.unwrap().is_err());
     assert!(within(guest.open_stream()).await.is_err());
 }
+
+#[tokio::test]
+async fn datagrams_cross_both_ways_and_an_oversized_one_is_refused() {
+    let (host, guest) = channels().await;
+    let size = host.max_datagram_size().expect("datagrams are on");
+    assert!(size >= 1100, "room for a game's packet: {size}");
+    within(async {
+        // Loopback loses nothing in practice; a few tries cover a datagram sent before the path settled. (The size grows as MTU discovery finds room.)
+        let mut got = None;
+        for _ in 0..50 {
+            host.send_datagram(b"input 7").unwrap();
+            if let Ok(datagram) =
+                tokio::time::timeout(Duration::from_millis(100), guest.receive_datagram()).await
+            {
+                got = datagram.unwrap();
+                break;
+            }
+        }
+        assert_eq!(got.unwrap(), b"input 7");
+        guest.send_datagram(&vec![9; size]).unwrap();
+        assert_eq!(host.receive_datagram().await.unwrap().unwrap().len(), size);
+    })
+    .await;
+    assert!(host.send_datagram(&vec![0; 70_000]).is_err());
+    let closing = tokio::spawn(async move { guest.receive_datagram().await });
+    host.close().await;
+    assert_eq!(within(closing).await.unwrap().unwrap(), None);
+}

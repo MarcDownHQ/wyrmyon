@@ -64,6 +64,16 @@ a message channel on a second bidirectional stream:
 - The connection's 30 s idle timeout still applies. The app must send something
   more often than that.
 
+## Datagrams
+
+`Channel::send_datagram` sends one QUIC datagram (iroh's): it may be lost,
+duplicated or reordered, and never waits behind a lost one. One over
+`max_datagram_size` (about 1,200 bytes at first, more once MTU discovery finds
+room; it can change with the path) is refused. `receive_datagram` returns the
+next one, or `None` once either side closed the connection with code 0 or this
+side closed it. Datagrams and messages are independent: neither orders the
+other.
+
 ## Byte streams
 
 Bulk data goes beside the messages, never through them, so it cannot hold a
