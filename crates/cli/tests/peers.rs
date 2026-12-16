@@ -701,6 +701,30 @@ async fn an_older_wyrm_gets_a_zip_and_a_newer_one_a_collection() {
     }
 }
 
+#[cfg(target_os = "linux")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_list_of_files_too_big_for_a_receiver_goes_as_a_zip() {
+    let server = MailboxServer::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let deep = dir
+        .path()
+        .join("d")
+        .join(vec!["d".repeat(250); 14].join("/"));
+    std::fs::create_dir_all(&deep).unwrap();
+    for n in 0..4500 {
+        std::fs::write(deep.join(format!("{n:0>240}")), b"").unwrap();
+    }
+    let (mut receiver, sender) = wyrm_sends_to(&server, &["d"], dir.path(), collections()).await;
+    let offer = until(&mut receiver, "offer").await;
+    assert_eq!(offer["directory"]["numfiles"], 4500, "{offer}");
+    receiver
+        .send_json(&json!({"error": "no thanks"}))
+        .await
+        .unwrap();
+    receiver.close(Mood::Happy).await;
+    fails(sender).await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_collection_offered_without_iroh_is_refused() {
     let server = MailboxServer::start().await;

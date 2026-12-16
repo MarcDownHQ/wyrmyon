@@ -76,6 +76,14 @@ stops it, unless `--times` leaves it for a later iroh receiver. It offers
 
 (with `"bundle": true` for several paths, [bundles.md](bundles.md))
 
+A tree whose manifest would not pass every receiver's limits (over 16 MiB of
+JSON, more than 2^20 files or 65536 empty directories) goes as a zip
+instead: the sender checks the manifest it hashed with
+`Manifest::within_receiver_limits` and, when it does not fit, closes the
+collection and zips the tree, for this and every later `--times` round.
+Hashing opens one file at a time: by path for the CLI, and for a tree of
+streams (the app) each member's reader only when its import starts.
+
 The data is an iroh-blobs hash sequence: the first child is our manifest, a
 JSON list of every file's `/`-separated path, size and permission bits, plus
 the empty directories; the other children are the files, in the manifest's
@@ -90,8 +98,9 @@ destination itself (failing if anything is there, or building beside it
 under `--overwrite` as for a zip), and then:
 
 - fetches only the hash sequence and the manifest, at most
-  `32 × (numfiles + 1)` bytes plus 16 MiB, and checks the manifest before any
-  file data: as many files as offered (at most 2^20, refused before
+  `32 × (numfiles + 1)` bytes plus 16 MiB (more fails with "the list of
+  files is bigger than the 16 MiB a receiver accepts"), and checks the
+  manifest before any file data: as many files as offered (at most 2^20, refused before
   accepting otherwise), sizes adding up to the offered bytes, at most 65536
   empty directories, no path over 4096 bytes, no empty, `.` or `..` segment
   and no backslash, no path twice, no path both a file and a directory's
@@ -124,3 +133,4 @@ I/O error: `io::copy` retries an `Interrupted` one forever.
 - [crates/transport-iroh/src/collection.rs](../../crates/transport-iroh/src/collection.rs)
 - [crates/cli/src/send.rs](../../crates/cli/src/send.rs)
 - [crates/cli/src/receive.rs](../../crates/cli/src/receive.rs)
+- [crates/transfer/src/tree.rs](../../crates/transfer/src/tree.rs)

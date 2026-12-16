@@ -12,6 +12,18 @@
   program talks to it through a local port of its own, directly between the
   machines when the routers allow it, through a relay otherwise.
 
+## [0.10.1] - 2026-12-16
+
+### Fixed
+
+- Sending a directory with a very large number of files to another wyrm (for
+  example one holding a link to a whole other drive) no longer fails with
+  "the data is bigger than what was offered". When the list of files would be
+  over the 16 MiB a receiver accepts, the directory goes as a zip instead, and
+  a receiver sent such a list now says so (#45).
+- Sending a folder with many files from the app no longer opens every file at
+  once while hashing, which could run out of open files.
+
 ## [0.10.0] - 2026-12-15
 
 ### Added

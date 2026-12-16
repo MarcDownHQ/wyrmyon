@@ -199,6 +199,125 @@ async fn streams_arrive_as_a_zip_over_classic_transit() {
     assert!(!offer.bundle, "a legacy receiver is not told of bundles");
 }
 
+struct Tracked {
+    live: Arc<std::sync::atomic::AtomicUsize>,
+    peak: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+struct Held(
+    std::io::Cursor<Vec<u8>>,
+    Arc<std::sync::atomic::AtomicUsize>,
+);
+
+impl tokio::io::AsyncRead for Held {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.0).poll_read(cx, buf)
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        self.1.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+impl Source for Tracked {
+    fn size(&self) -> u64 {
+        3
+    }
+
+    fn open(&self) -> Opened<'_> {
+        let now = self.live.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        self.peak
+            .fetch_max(now, std::sync::atomic::Ordering::SeqCst);
+        let live = Arc::clone(&self.live);
+        Box::pin(async move {
+            Ok(Box::new(Held(std::io::Cursor::new(b"abc".to_vec()), live)) as Reader)
+        })
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tree_opens_one_member_at_a_time_while_hashing() {
+    let (live, peak) = (Arc::default(), Arc::default());
+    let tree = Arc::new(Tree {
+        name: "many".into(),
+        bundle: false,
+        members: (0..20)
+            .map(|n| Member {
+                name: n.to_string(),
+                mode: 0o644,
+                source: Arc::new(Tracked {
+                    live: Arc::clone(&live),
+                    peak: Arc::clone(&peak),
+                }),
+            })
+            .collect(),
+        dirs: Vec::new(),
+    });
+    let (offered, manifest) = within(wyrmyon_transfer::Hashing::tree(tree).finish(&Quiet))
+        .await
+        .unwrap();
+    assert_eq!(manifest.files.len(), 20);
+    assert_eq!(peak.load(std::sync::atomic::Ordering::SeqCst), 1);
+    offered.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_list_of_files_too_big_for_a_receiver_goes_as_a_zip() {
+    let server = MailboxServer::start().await;
+    let options = options(&server, false);
+    let scratch = tempfile::tempdir().unwrap();
+    let deep = "d".repeat(4000);
+    let tree = Arc::new(Tree {
+        name: "many".into(),
+        bundle: false,
+        members: (0..4500)
+            .map(|n| member(&format!("{deep}/{n}"), Vec::new()))
+            .collect(),
+        dirs: Vec::new(),
+    });
+    let (mut wormhole, sender) = paired(&options).await;
+    let sender = {
+        let (options, scratch) = (options.clone(), scratch.path().to_owned());
+        tokio::spawn(async move {
+            let mut wormhole = sender.await.unwrap();
+            let (mut staged, mut zipped) = (Staged::default(), None);
+            let events: Arc<dyn Events> = Arc::new(Quiet);
+            let sent = send_tree(
+                &mut wormhole,
+                &options,
+                &mut staged,
+                &mut zipped,
+                &tree,
+                &scratch,
+                &events,
+            )
+            .await;
+            wormhole.close(Mood::Happy).await;
+            assert!(staged.collection.is_none() && staged.collection_too_big);
+            staged.close().await;
+            sent
+        })
+    };
+    let (offer, _) = within(Box::pin(await_offer(&mut wormhole, &options)))
+        .await
+        .unwrap();
+    let Offer::Directory(offer) = offer else {
+        panic!("a directory was offered");
+    };
+    assert_eq!(offer.numfiles, 4500);
+    wyrmyon_transfer::protocol::send_error(&mut wormhole, "no thanks")
+        .await
+        .unwrap();
+    wormhole.close(Mood::Happy).await;
+    assert!(within(sender).await.unwrap().is_err());
+}
+
 #[tokio::test]
 async fn a_zip_of_streams_holds_every_member_and_empty_directory() {
     let scratch = tempfile::tempdir().unwrap();

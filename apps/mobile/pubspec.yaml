@@ -1,7 +1,7 @@
 name: wyrmyon
 description: "Files between a phone and a computer, over magic-wormhole"
 publish_to: 'none'
-version: 0.10.0+1000
+version: 0.10.1+1001
 
 environment:
   sdk: ^3.12.2
