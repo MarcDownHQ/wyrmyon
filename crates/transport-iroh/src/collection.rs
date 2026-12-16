@@ -90,11 +90,9 @@ impl Manifest {
 
     #[must_use]
     pub fn within_receiver_limits(&self) -> bool {
-        let mut encoded = Counted(0);
         self.files.len() as u64 <= MAX_FILES
             && self.dirs.len() <= MAX_DIRS
-            && serde_json::to_writer(&mut encoded, self).is_ok()
-            && encoded.0 <= MAX_MANIFEST
+            && serde_json::to_writer(&mut Counted(0), self).is_ok()
     }
 
     fn check(&self, numbytes: u64, numfiles: u64) -> Result<(), String> {
@@ -130,6 +128,9 @@ struct Counted(u64);
 impl std::io::Write for Counted {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         self.0 += buf.len() as u64;
+        if self.0 > MAX_MANIFEST {
+            return Err(std::io::ErrorKind::FileTooLarge.into());
+        }
         Ok(buf.len())
     }
 
