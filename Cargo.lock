@@ -5519,6 +5519,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "wyrmyon-link-udp"
+version = "0.10.1"
+dependencies = [
+ "tokio",
+ "wyrmyon-link",
+ "wyrmyon-testkit",
+]
+
+[[package]]
 name = "wyrmyon-mobile"
 version = "0.10.1"
 dependencies = [

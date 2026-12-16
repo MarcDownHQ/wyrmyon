@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- `Channel::send_datagram` and `Channel::receive_datagram`: unreliable
+  datagrams beside a link's messages, for traffic that must never wait behind a
+  lost packet (a game's inputs).
+- `wyrmyon-link-udp`: a C library that links programs speaking UDP with a
+  wormhole code. The host's program listens on a local port; each follower's
+  program talks to it through a local port of its own, directly between the
+  machines when the routers allow it, through a relay otherwise.
+
 ## [0.10.1] - 2026-12-16
 
 ### Fixed

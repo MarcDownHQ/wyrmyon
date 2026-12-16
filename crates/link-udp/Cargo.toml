@@ -1,0 +1,23 @@
+[package]
+name = "wyrmyon-link-udp"
+description = "A wormhole code links UDP programs: a C library that carries an app's datagrams over wyrmyon-link"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[lib]
+name = "wyrmyon_link_udp"
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+tokio = { version = "1.53.2", features = ["rt-multi-thread", "net", "sync", "time", "macros"] }
+wyrmyon-link = { path = "../link" }
+
+[dev-dependencies]
+wyrmyon-testkit = { path = "../testkit" }

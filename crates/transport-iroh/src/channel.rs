@@ -56,6 +56,13 @@ impl IrohPipe {
     }
 }
 
+/// Either side closed the connection with `close` (code 0), or this side closed it: an end, not an error.
+fn closed_cleanly(error: &iroh::endpoint::ConnectionError) -> bool {
+    use iroh::endpoint::ConnectionError::{ApplicationClosed, LocallyClosed};
+    matches!(error, LocallyClosed)
+        || matches!(error, ApplicationClosed(closed) if closed.error_code == VarInt::from_u32(DONE))
+}
+
 impl Channel {
     #[must_use]
     pub fn describe(&self) -> &str {
@@ -102,6 +109,31 @@ impl Channel {
         }
     }
 
+    /// The largest datagram the connection's path takes now (None: the peer takes none). It can change as the
+    /// path does (a relay, then a direct path).
+    #[must_use]
+    pub fn max_datagram_size(&self) -> Option<usize> {
+        self.pipe.connection.max_datagram_size()
+    }
+
+    /// One unreliable datagram beside the messages: it may be lost, duplicated or arrive out of order, and never
+    /// waits behind a lost one. Refused when it is over `max_datagram_size`.
+    pub fn send_datagram(&self, datagram: &[u8]) -> Result<(), Error> {
+        self.pipe
+            .connection
+            .send_datagram(datagram.to_vec().into())
+            .map_err(|e| Error::Stream(e.to_string()))
+    }
+
+    /// The next datagram the other side sent; None once either side closed the connection.
+    pub async fn receive_datagram(&self) -> Result<Option<Vec<u8>>, Error> {
+        match self.pipe.connection.read_datagram().await {
+            Ok(datagram) => Ok(Some(datagram.to_vec())),
+            Err(e) if closed_cleanly(&e) => Ok(None),
+            Err(e) => Err(Error::Stream(e.to_string())),
+        }
+    }
+
     /// A new byte stream beside the messages, which the other side gets from `accept_stream`.
     pub async fn open_stream(&self) -> Result<Stream, Error> {
         let (mut send, recv) = self
@@ -120,12 +152,7 @@ impl Channel {
     pub async fn accept_stream(&self) -> Result<Option<Stream>, Error> {
         let (send, mut recv) = match self.pipe.connection.accept_bi().await {
             Ok(streams) => streams,
-            Err(iroh::endpoint::ConnectionError::ApplicationClosed(closed))
-                if closed.error_code == VarInt::from_u32(DONE) =>
-            {
-                return Ok(None);
-            }
-            Err(iroh::endpoint::ConnectionError::LocallyClosed) => return Ok(None),
+            Err(e) if closed_cleanly(&e) => return Ok(None),
             Err(e) => return Err(Error::Stream(e.to_string())),
         };
         recv.read_exact(&mut [0u8])
