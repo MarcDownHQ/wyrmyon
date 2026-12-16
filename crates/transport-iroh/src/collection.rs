@@ -634,6 +634,7 @@ mod tests {
             dirs: vec!["d".into()],
         };
         assert!(small.within_receiver_limits());
+        assert!(std::io::Write::flush(&mut Counted(0)).is_ok());
         let long = Manifest {
             files: vec![file(&"x".repeat(usize::try_from(MAX_MANIFEST).unwrap()), 1)],
             dirs: Vec::new(),
