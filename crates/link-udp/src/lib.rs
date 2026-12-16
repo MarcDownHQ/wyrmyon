@@ -327,3 +327,20 @@ async fn deliver(socket: &UdpSocket, program: Option<SocketAddr>, datagram: &[u8
         let _ = socket.send_to(datagram, to).await;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Error, describe};
+
+    #[test]
+    fn the_player_reads_why_in_words() {
+        assert_eq!(
+            describe(&Error::OtherApp("game-v1".into())),
+            "That code is for another game"
+        );
+        assert_eq!(
+            describe(&Error::Refused("busy".into())),
+            "the other side gave up: busy"
+        );
+    }
+}
