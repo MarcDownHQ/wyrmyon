@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-16
+
 ### Fixed
 
 - Sending a directory with a very large number of files to another wyrm (for
