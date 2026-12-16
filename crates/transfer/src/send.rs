@@ -21,6 +21,7 @@ pub struct Staged {
     pub collection: Option<(Offered, CollectionOffer)>,
     pub blob_ahead: Option<Hashing<Offered>>,
     pub collection_ahead: Option<Hashing<(Offered, Manifest)>>,
+    pub collection_too_big: bool,
     pub several: bool,
 }
 
