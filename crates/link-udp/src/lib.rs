@@ -268,12 +268,10 @@ async fn carry(
                     continue; // only the host's program speaks for the host
                 }
                 let datagram = &buffer[..size];
+                // The path's size can shrink between asking and sending: a refused datagram goes as a message.
                 let fits = channel.max_datagram_size().is_some_and(|max| size <= max);
-                let gone = if fits {
-                    channel.send_datagram(datagram).is_ok()
-                } else {
-                    channel.send(datagram).await.is_ok()
-                };
+                let gone = (fits && channel.send_datagram(datagram).is_ok())
+                    || channel.send(datagram).await.is_ok();
                 if !gone {
                     break "The other side left";
                 }

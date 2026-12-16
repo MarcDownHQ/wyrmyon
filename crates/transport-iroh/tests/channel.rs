@@ -186,8 +186,9 @@ async fn datagrams_cross_both_ways_and_an_oversized_one_is_refused() {
             }
         }
         assert_eq!(got.unwrap(), b"input 7");
-        guest.send_datagram(&vec![9; size]).unwrap();
-        assert_eq!(host.receive_datagram().await.unwrap().unwrap().len(), size);
+        // A game's packet (1,100 bytes) fits any path; the size can change between asking and sending.
+        guest.send_datagram(&[9; 1100]).unwrap();
+        assert_eq!(host.receive_datagram().await.unwrap().unwrap().len(), 1100);
     })
     .await;
     assert!(host.send_datagram(&vec![0; 70_000]).is_err());
