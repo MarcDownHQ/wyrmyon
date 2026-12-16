@@ -81,6 +81,8 @@ JSON, more than 2^20 files or 65536 empty directories) goes as a zip
 instead: the sender checks the manifest it hashed with
 `Manifest::within_receiver_limits` and, when it does not fit, closes the
 collection and zips the tree, for this and every later `--times` round.
+Hashing opens one file at a time: by path for the CLI, and for a tree of
+streams (the app) each member's reader only when its import starts.
 
 The data is an iroh-blobs hash sequence: the first child is our manifest, a
 JSON list of every file's `/`-separated path, size and permission bits, plus
