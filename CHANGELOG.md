@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-16
+
 ### Added
 
 - `Channel::send_datagram` and `Channel::receive_datagram`: unreliable
