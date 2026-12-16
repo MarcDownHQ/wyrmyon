@@ -163,7 +163,7 @@ pub async fn send_tree(
     scratch: &Path,
     events: &Arc<dyn Events>,
 ) -> anyhow::Result<Option<Traffic>> {
-    if options.use_collection(wormhole) {
+    if options.use_collection(wormhole) && !staged.collection_too_big {
         if staged.collection.is_none() {
             let hashing = staged
                 .collection_ahead
@@ -176,29 +176,32 @@ pub async fn send_tree(
                     return Err(e);
                 }
             };
-            let offer = CollectionOffer {
-                name: tree.name.clone(),
-                numbytes: manifest.numbytes(),
-                numfiles: manifest.files.len() as u64,
-                bundle: tree.bundle,
-                names: tree.names(),
-            };
-            staged.collection = Some((offered, offer));
+            if manifest.within_receiver_limits() {
+                let offer = CollectionOffer {
+                    name: tree.name.clone(),
+                    numbytes: manifest.numbytes(),
+                    numfiles: manifest.files.len() as u64,
+                    bundle: tree.bundle,
+                    names: tree.names(),
+                };
+                staged.collection = Some((offered, offer));
+            } else {
+                offered.close().await;
+                staged.collection_too_big = true;
+            }
         }
-        let (offered, offer) = staged
-            .collection
-            .as_ref()
-            .expect("the collection was just imported");
-        return send_over(
-            wormhole,
-            options,
-            Offer::Collection(offer.clone()),
-            None,
-            offer.numbytes,
-            Some(offered),
-            events,
-        )
-        .await;
+        if let Some((offered, offer)) = staged.collection.as_ref() {
+            return send_over(
+                wormhole,
+                options,
+                Offer::Collection(offer.clone()),
+                None,
+                offer.numbytes,
+                Some(offered),
+                events,
+            )
+            .await;
+        }
     }
     staged.drop_collection_ahead().await;
     require_iroh(wormhole, options).await?;

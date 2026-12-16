@@ -420,8 +420,12 @@ async fn send_tree(
     bundle: bool,
     events: &Arc<dyn Events>,
 ) -> anyhow::Result<Option<Traffic>> {
-    if global.use_collection(wormhole) {
-        return send_collection(wormhole, global, staged, name, entries, bundle, events).await;
+    if global.use_collection(wormhole) && !staged.collection_too_big {
+        let sent = send_collection(wormhole, global, staged, name, entries, bundle, events).await?;
+        if !staged.collection_too_big {
+            return Ok(sent);
+        }
+        eprintln!("Too many files to send one by one, zipping them instead");
     }
     staged.drop_collection_ahead().await;
     require_iroh(wormhole, &global.options()).await?;
@@ -502,6 +506,11 @@ async fn send_collection(
                 return Err(e);
             }
         };
+        if !manifest.within_receiver_limits() {
+            offered.close().await;
+            staged.collection_too_big = true;
+            return Ok(None);
+        }
         let offer = CollectionOffer {
             name: name.to_owned(),
             numbytes: manifest.numbytes(),

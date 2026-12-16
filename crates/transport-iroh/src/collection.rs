@@ -88,6 +88,13 @@ impl Manifest {
         self.files.iter().map(|f| f.size).sum()
     }
 
+    #[must_use]
+    pub fn within_receiver_limits(&self) -> bool {
+        self.files.len() as u64 <= MAX_FILES
+            && self.dirs.len() <= MAX_DIRS
+            && serde_json::to_writer(&mut Counted(0), self).is_ok()
+    }
+
     fn check(&self, numbytes: u64, numfiles: u64) -> Result<(), String> {
         if self.files.len() as u64 != numfiles {
             return Err(format!(
@@ -112,6 +119,22 @@ impl Manifest {
         for (path, file) in files.chain(self.dirs.iter().map(|d| (d, false))) {
             tree.insert(path, file)?;
         }
+        Ok(())
+    }
+}
+
+struct Counted(u64);
+
+impl std::io::Write for Counted {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0 += buf.len() as u64;
+        if self.0 > MAX_MANIFEST {
+            return Err(std::io::ErrorKind::FileTooLarge.into());
+        }
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
         Ok(())
     }
 }
@@ -285,8 +308,16 @@ impl IrohPipe {
             &mut |_| {},
         )
         .await;
-        if let Err(e) = got {
-            return Err(settle(fetched, e).await);
+        match got {
+            Ok(()) => {}
+            Err(Failure::Oversized) => {
+                fetched.discard().await;
+                return Err(Error::Blob(format!(
+                    "the list of files is bigger than the {} MiB a receiver accepts",
+                    MAX_MANIFEST >> 20
+                )));
+            }
+            Err(e) => return Err(settle(fetched, e).await),
         }
         match read_manifest(&fetched, numbytes, numfiles).await {
             Ok((manifest, children, listed)) => Ok(Collection {
@@ -597,6 +628,31 @@ mod tests {
     }
 
     #[test]
+    fn a_manifest_any_receiver_takes_stays_within_its_limits() {
+        let small = Manifest {
+            files: vec![file("a", 1)],
+            dirs: vec!["d".into()],
+        };
+        assert!(small.within_receiver_limits());
+        assert!(std::io::Write::flush(&mut Counted(0)).is_ok());
+        let long = Manifest {
+            files: vec![file(&"x".repeat(usize::try_from(MAX_MANIFEST).unwrap()), 1)],
+            dirs: Vec::new(),
+        };
+        assert!(!long.within_receiver_limits());
+        let crowded = Manifest {
+            files: Vec::new(),
+            dirs: (0..=MAX_DIRS).map(|n| n.to_string()).collect(),
+        };
+        assert!(!crowded.within_receiver_limits());
+        let numerous = Manifest {
+            files: vec![file("a", 0); usize::try_from(MAX_FILES).unwrap() + 1],
+            dirs: Vec::new(),
+        };
+        assert!(!numerous.within_receiver_limits());
+    }
+
+    #[test]
     fn a_deep_path_is_checked_in_linear_time() {
         let deep = vec!["a"; MAX_PATH / 4].join("/");
         let manifest = Manifest {
@@ -689,7 +745,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_sender_lying_about_its_files_is_caught_and_dropped() {
         let dir = tempfile::tempdir().unwrap();
-        let cases: [Lie; 4] = [
+        let cases: [Lie; 5] = [
             (
                 &[("a", 10), ("b", 0)],
                 listing(&[("a", 5), ("b", 5)]),
@@ -706,6 +762,13 @@ mod tests {
                 "entries",
             ),
             (&[("a", 10)], b"not json".to_vec(), 10, 1, "not valid"),
+            (
+                &[("a", 10)],
+                vec![b' '; usize::try_from(MAX_MANIFEST).unwrap() + 1],
+                10,
+                1,
+                "list of files is bigger than the 16 MiB",
+            ),
         ];
         for (index, (real, listed, numbytes, numfiles, expected)) in cases.into_iter().enumerate() {
             let src = dir.path().join(format!("src-{index}"));
