@@ -142,6 +142,8 @@ jobs:
           [[ $printed == "wyrmyon $VERSION" ]]
 
       - name: Package
+        env:
+          WYRMYON_XTASK: target/${{ matrix.target }}/${{ matrix.qemu && 'release' || 'debug' }}/wyrmyon-xtask
         run: scripts/package.sh ${{ matrix.target }} "$VERSION"
 
       - name: MSI

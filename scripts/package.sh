@@ -6,6 +6,8 @@
 # on Linux a .deb and an .rpm (needs nfpm on PATH). The archive holds the
 # binary under both its names, the man pages, the shell completions, the
 # README, the changelog and the licence.
+#
+# WYRMYON_XTASK names an already built xtask to run instead of compiling one.
 
 set -euo pipefail
 
@@ -32,7 +34,11 @@ fi
 
 rm -rf "$stage"
 mkdir -p "$stage" "$dist"
-cargo run -q --locked -p wyrmyon-xtask -- assets "$stage"
+if [[ -n ${WYRMYON_XTASK:-} ]]; then
+  "$WYRMYON_XTASK" assets "$stage"
+else
+  cargo run -q --locked -p wyrmyon-xtask -- assets "$stage"
+fi
 cp README.md CHANGELOG.md LICENSE "$stage/"
 cp "$bin/wyrmyon$exe" "$stage/"
 if [[ -n $exe ]]; then
