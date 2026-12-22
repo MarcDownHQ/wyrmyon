@@ -148,15 +148,21 @@ for an existing tag):
 
 1. **build**, per target on a native runner (x86_64 macOS is cross-built on
    the arm64 one and its tests run under Rosetta): checks the tag matches the workspace
-   version, runs the tests for the target, builds, checks `--version`, and
-   runs `scripts/package.sh`, then WiX on Windows. On x86_64 Linux the C
+   version, runs the tests for the target, builds `wyrmyon` alone (`wyrm` is
+   the same program: a symlink, or a copy on Windows), checks `--version`, and
+   runs `scripts/package.sh` with the xtask the tests built
+   (`WYRMYON_XTASK`), then WiX on Windows. On x86_64 Linux the C
    code is compiled with `-march=x86-64` (`CFLAGS_x86_64_unknown_linux_musl`),
    since the Ubuntu 26.04 runner (amd64v3 packages) builds C for x86-64-v3,
    and the tests and the `--version` check run in release mode under
    `qemu-x86_64 -cpu qemu64`, a near-baseline CPU, so an instruction past it
-   on a tested path fails them with SIGILL.
-2. **arch**, in an `archlinux` container: `scripts/arch.sh bin` and
-   `scripts/arch.sh source` against GitHub's tarball of the tag.
+   on a tested path fails them with SIGILL. The test executables are built
+   without LTO, which would add some 20 minutes; the binary they start is the one that
+   ships, LTO included (it runs on the runner's own CPU: qemu's user mode does
+   not follow a child process).
+2. **arch-source** and **arch**, each in an `archlinux` container:
+   `scripts/arch.sh source` against GitHub's tarball of the tag, alongside the
+   builds, and `scripts/arch.sh bin` once the Linux archives exist.
 3. **checksums**: `SHA256SUMS` over everything.
 4. **verify**: the `.deb` on Debian 11, the `.rpm` on Fedora (after
    `rpm --import` of the release key, as a user must: from Fedora 45, rpm 6

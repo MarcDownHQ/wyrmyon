@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Building the `wyrmyon` Arch package from source takes less time: it compiles
+  one binary, not the same program twice.
+
 ## [0.11.0] - 2026-12-16
 
 ### Added

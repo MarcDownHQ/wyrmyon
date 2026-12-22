@@ -204,7 +204,9 @@ every package format and distribution, with no glibc floor, as fd and atuin
 ship. The x86_64 binary keeps to the x86-64 baseline, C included: 0.5.1
 and 0.6.0 were built on an Ubuntu 26.04 runner whose C toolchain targets
 x86-64-v3, and ring's X25519 died with SIGILL on an Ivy Bridge Xeon the
-moment a peer connected. Every package is installed on a matching system
+moment a peer connected. Thin LTO runs once per target, on the binary that
+ships: over every test executable and every workspace binary it was most of
+the workflow's time. Every package is installed on a matching system
 before the release job (all but the aarch64 Arch package, for want of an
 arm64 Arch image), and the release job runs last, so a broken package never
 reaches a published release.
