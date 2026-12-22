@@ -102,6 +102,8 @@ jobs:
 
       - name: sccache
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.21.0
 
       - name: The build hook's cargo goes through sccache, without LTO
         run: |
@@ -142,6 +144,8 @@ jobs:
 
       - name: sccache
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.21.0
 
       - name: The build hook's cargo goes through sccache, without LTO
         run: |
