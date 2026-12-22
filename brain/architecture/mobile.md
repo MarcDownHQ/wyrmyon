@@ -202,8 +202,10 @@ CI installs Flutter and Java through mise. Its `android-test` job runs
 `flutter analyze` and `flutter test`; `android-apk` runs
 `flutter build apk --release --target-platform android-arm64` and checks the
 APK holds the arm64 library. Both compile the Rust side through sccache with
-LTO off, which only CI does, and Gradle runs with its build cache on. The generated bridge is not
-regenerated in CI.
+LTO off, which only CI does (sccache at a pinned version, since a new release
+starts from an empty cache), and Gradle runs with its build cache on, saved
+from master when the toolchain, the dependencies or the Android sources
+change. The generated bridge is not regenerated in CI.
 
 ## Sources
 

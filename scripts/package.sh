@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Usage: scripts/package.sh <target> <x.y.z>
 #
-# Packages the binaries cargo built for <target> (target/<target>/release)
-# into target/dist: an archive for every target, and on Linux a .deb and an
-# .rpm (needs nfpm on PATH). The archive holds both binaries, the man pages,
-# the shell completions, the README, the changelog and the licence.
+# Packages the wyrmyon binary cargo built for <target>
+# (target/<target>/release) into target/dist: an archive for every target, and
+# on Linux a .deb and an .rpm (needs nfpm on PATH). The archive holds the
+# binary under both its names, the man pages, the shell completions, the
+# README, the changelog and the licence.
+#
+# WYRMYON_XTASK names an already built xtask to run instead of compiling one.
 
 set -euo pipefail
 
@@ -24,20 +27,22 @@ dist="target/dist"
 
 exe=""
 [[ $target == *windows* ]] && exe=".exe"
-for b in wyrmyon wyrm; do
-  if [[ ! -f $bin/$b$exe ]]; then
-    echo "package: $bin/$b$exe is missing: build it first" >&2
-    exit 1
-  fi
-done
+if [[ ! -f $bin/wyrmyon$exe ]]; then
+  echo "package: $bin/wyrmyon$exe is missing: build it first" >&2
+  exit 1
+fi
 
 rm -rf "$stage"
 mkdir -p "$stage" "$dist"
-cargo run -q --locked -p wyrmyon-xtask -- assets "$stage"
+if [[ -n ${WYRMYON_XTASK:-} ]]; then
+  "$WYRMYON_XTASK" assets "$stage"
+else
+  cargo run -q --locked -p wyrmyon-xtask -- assets "$stage"
+fi
 cp README.md CHANGELOG.md LICENSE "$stage/"
 cp "$bin/wyrmyon$exe" "$stage/"
 if [[ -n $exe ]]; then
-  cp "$bin/wyrm$exe" "$stage/"
+  cp "$bin/wyrmyon$exe" "$stage/wyrm$exe"
 else
   ln -s wyrmyon "$stage/wyrm"
 fi
