@@ -165,13 +165,48 @@ jobs:
           path: target/dist/*
           if-no-files-found: error
 
-  arch:
-    needs: build
+  arch-source:
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
       - name: Tools
         run: pacman -Syu --noconfirm --needed base-devel pacman-contrib cargo git
+
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ env.REF }}
+          persist-credentials: false
+
+      - name: Build the package from source
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          git config --global --add safe.directory "$PWD"
+          mkdir -p target
+          if [[ $PUBLISH == true ]]; then
+            curl -fsSL "https://github.com/${{ github.repository }}/archive/refs/tags/v$version.tar.gz" -o target/source.tar.gz
+          else
+            git archive --prefix="wyrmyon-$version/" HEAD -o target/source.tar.gz
+          fi
+          useradd -m builder
+          chown -R builder .
+          su builder -c "scripts/arch.sh source $version target/source.tar.gz"
+
+      - name: Upload the PKGBUILD
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pkgbuild-source
+          path: target/dist/arch
+          include-hidden-files: true
+          if-no-files-found: error
+
+  arch:
+    needs: [build, arch-source]
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Tools
+        run: pacman -Syu --noconfirm --needed base-devel pacman-contrib git
 
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -186,19 +221,18 @@ jobs:
           path: target/dist
           merge-multiple: true
 
+      - name: The source PKGBUILD
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pkgbuild-source
+          path: target/dist/arch
+
       - name: Build the packages
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
-          git config --global --add safe.directory "$PWD"
-          if [[ $PUBLISH == true ]]; then
-            curl -fsSL "https://github.com/${{ github.repository }}/archive/refs/tags/v$version.tar.gz" -o target/source.tar.gz
-          else
-            git archive --prefix="wyrmyon-$version/" HEAD -o target/source.tar.gz
-          fi
           useradd -m builder
           chown -R builder .
           su builder -c "scripts/arch.sh bin $version"
-          su builder -c "scripts/arch.sh source $version target/source.tar.gz"
           mkdir -p out
           cp target/dist/wyrmyon-bin-*.pkg.tar.zst out/
           tar -czf "out/wyrmyon-v$version-pkgbuild.tar.gz" -C target/dist/arch .
@@ -211,7 +245,7 @@ jobs:
           if-no-files-found: error
 
   checksums:
-    needs: [build, arch]
+    needs: [build, arch-source, arch]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
