@@ -106,17 +106,32 @@ jobs:
           echo "VERSION=$crate" >>"$GITHUB_ENV"
 
       - name: Test
+        if: ${{ !matrix.qemu }}
+        run: cargo test --locked --target ${{ matrix.target }}
+
+      - name: Build the tests in release mode, without LTO
+        if: matrix.qemu
+        env:
+          CARGO_PROFILE_RELEASE_LTO: false
         run: |
-          if [[ -n "${{ matrix.qemu }}" ]]; then
-            runner="CARGO_TARGET_$(tr a-z- A-Z_ <<<"${{ matrix.target }}")_RUNNER"
-            export "$runner=qemu-x86_64 -cpu ${{ matrix.qemu }}"
-            cargo test --locked --release --target ${{ matrix.target }}
-          else
-            cargo test --locked --target ${{ matrix.target }}
-          fi
+          cargo test --locked --release --target ${{ matrix.target }} --no-run --message-format json-render-diagnostics |
+            jq -r 'select(.profile.test and .executable) | [.manifest_path, .executable] | @tsv' >"$RUNNER_TEMP/tests.tsv"
 
       - name: Build
         run: cargo build --release --locked -p wyrmyon --bin wyrmyon --target ${{ matrix.target }}
+
+      # Linux ships wyrm as a symlink, so both names the tests run are the shipped binary.
+      - name: Test on the emulated CPU, running the binary that ships
+        if: matrix.qemu
+        run: |
+          bin="$PWD/target/${{ matrix.target }}/release"
+          ln -sf wyrmyon "$bin/wyrm"
+          [[ -s "$RUNNER_TEMP/tests.tsv" ]]
+          while IFS=$'\t' read -r manifest exe; do
+            echo "::group::$(basename "$exe")"
+            (cd "$(dirname "$manifest")" && qemu-x86_64 -cpu ${{ matrix.qemu }} "$exe" </dev/null)
+            echo "::endgroup::"
+          done <"$RUNNER_TEMP/tests.tsv"
 
       - name: The binary reports the version
         run: |
