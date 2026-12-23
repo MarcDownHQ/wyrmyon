@@ -92,7 +92,8 @@ job runs the rest.
 ## Packages
 
 The release workflow tests packaging on every pull request that touches it:
-it builds and tests the six release targets (x86_64 Linux in release mode
+it builds the six release targets and tests them all but arm64 macOS and x86_64
+Windows, which `ci.yml` tests (a tag tests all six; x86_64 Linux in release mode
 under qemu's near-baseline `qemu64` CPU, its CLI tests starting the binary that
 ships), then installs each package on a
 matching system and runs it ([distribution.md](distribution.md)).
