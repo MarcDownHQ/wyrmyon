@@ -149,6 +149,27 @@ jobs:
           WYRMYON_XTASK: target/${{ matrix.target }}/${{ matrix.qemu && 'release' || 'debug' }}/wyrmyon-xtask
         run: scripts/package.sh ${{ matrix.target }} "$VERSION"
 
+      # Here rather than after `checksums`, which would wait for a second macOS runner.
+      - name: install.sh on macOS
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: |
+          base="$RUNNER_TEMP/macos-installed"
+          mkdir "$base"
+          cp target/dist/*.tar.gz "$base/"
+          (cd "$base" && shasum -a 256 -- *.tar.gz >SHA256SUMS)
+          home=$(mktemp -d)
+          HOME=$home WYRMYON_DOWNLOAD_BASE="file://$base" sh scripts/install.sh
+          "$home/.local/bin/wyrm" --version
+          command -v wormhole || "$home/.local/bin/wormhole" --version
+
+      - name: Upload the checksum of the archive macOS installed
+        if: matrix.target == 'aarch64-apple-darwin'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-installed
+          path: ${{ runner.temp }}/macos-installed/SHA256SUMS
+          if-no-files-found: error
+
       - name: MSI
         if: matrix.msi
         shell: pwsh
@@ -304,6 +325,15 @@ jobs:
           sha256sum -- * >SHA256SUMS
           cat SHA256SUMS
 
+      - name: Download the checksum of the archive macOS installed
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-installed
+          path: macos-installed
+
+      - name: The macOS archive is the one that was installed
+        run: grep -xFf macos-installed/SHA256SUMS dist/SHA256SUMS
+
       - name: Sign SHA256SUMS
         if: steps.key.outputs.signing
         run: |
@@ -402,29 +432,6 @@ jobs:
           "$home/.local/bin/wyrm" --version
           command -v wormhole || "$home/.local/bin/wormhole" --version
 
-  verify-macos:
-    needs: checksums
-    runs-on: macos-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          ref: ${{ env.REF }}
-          persist-credentials: false
-
-      - name: Download
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release
-          path: dist
-
-      - name: install.sh
-        run: |
-          home=$(mktemp -d)
-          HOME=$home WYRMYON_DOWNLOAD_BASE="file://$PWD/dist" sh scripts/install.sh
-          "$home/.local/bin/wyrm" --version
-          command -v wormhole || "$home/.local/bin/wormhole" --version
-
   verify-windows:
     needs: checksums
     strategy:
@@ -471,7 +478,7 @@ jobs:
           if (Test-Path "$env:LOCALAPPDATA\Programs\wyrmyon\wyrm.exe") { throw 'the MSI left wyrm.exe behind' }
 
   release:
-    needs: [verify-linux, verify-macos, verify-windows]
+    needs: [verify-linux, verify-windows]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
