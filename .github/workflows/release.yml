@@ -52,11 +52,13 @@ jobs:
             nfpm: arm64 27419eb382695a7942be8ad52259f3ec1854fad001b3ae4baed34ce39a223b97
           - target: aarch64-apple-darwin
             runs-on: macos-latest
+            tested-by-ci: true
           - target: x86_64-apple-darwin
             runs-on: macos-latest
           - target: x86_64-pc-windows-msvc
             runs-on: windows-latest
             msi: x64
+            tested-by-ci: true
           - target: aarch64-pc-windows-msvc
             runs-on: windows-11-arm
             msi: arm64
@@ -109,8 +111,13 @@ jobs:
           echo "VERSION=$crate" >>"$GITHUB_ENV"
 
       - name: Test
-        if: ${{ !matrix.qemu }}
+        if: ${{ !matrix.qemu && !(matrix.tested-by-ci && github.event_name == 'pull_request') }}
         run: cargo test --locked --target ${{ matrix.target }}
+
+      # ci.yml runs these tests on every pull request; a tag has only this workflow.
+      - name: Build xtask, which the tests would have built
+        if: matrix.tested-by-ci && github.event_name == 'pull_request'
+        run: cargo build --locked -p wyrmyon-xtask --target ${{ matrix.target }}
 
       - name: Build the tests in release mode, without LTO
         if: matrix.qemu
