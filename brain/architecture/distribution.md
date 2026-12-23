@@ -159,17 +159,22 @@ for an existing tag):
    on a tested path fails them with SIGILL. The test executables are built
    without LTO, which would add some 20 minutes; the binary they start is the one that
    ships, LTO included (it runs on the runner's own CPU: qemu's user mode does
-   not follow a child process).
+   not follow a child process). The arm64 macOS job then runs `install.sh` on
+   its own archive and passes on that archive's checksum line: a separate job
+   would wait for a second macOS runner, which GitHub sometimes never provides.
+   On a pull request, arm64 macOS and x86_64 Windows skip the tests, which
+   `ci.yml` runs there on the same pull request; a tag runs them here.
 2. **arch-source** and **arch**, each in an `archlinux` container:
    `scripts/arch.sh source` against GitHub's tarball of the tag, alongside the
    builds, and `scripts/arch.sh bin` once the Linux archives exist.
-3. **checksums**: `SHA256SUMS` over everything.
+3. **checksums**: `SHA256SUMS` over everything, refused unless it holds the
+   exact line of the archive `install.sh` installed on macOS.
 4. **verify**: the `.deb` on Debian 11, the `.rpm` on Fedora (after
    `rpm --import` of the release key, as a user must: from Fedora 45, rpm 6
    refuses a package it cannot check; an unsigned pull-request build goes
    in with `--nosignature`), the Arch
-   package (x86_64, there is no arm64 Arch image), `install.sh` on Linux and
-   macOS, `install.ps1` and an MSI install and uninstall on Windows, on both
+   package (x86_64, there is no arm64 Arch image), `install.sh` on Linux
+   (macOS did it in step 1), `install.ps1` and an MSI install and uninstall on Windows, on both
    architectures where a runner exists.
 5. **release**: a draft GitHub release with every file, its notes taken from
    the version's `CHANGELOG.md` section (refused if there is none), then
